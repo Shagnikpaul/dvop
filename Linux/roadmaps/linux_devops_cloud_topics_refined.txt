@@ -1,0 +1,295 @@
+LINUX FUNDAMENTALS ROADMAP — REFINED
+For DevOps and Cloud Engineering
+=====================================
+
+HOW THIS DIFFERS FROM THE ORIGINAL
+- Every item is tagged [Core] or [Later].
+    [Core]  = learn now; you will use it in real DevOps/cloud work from day one.
+    [Later] = know what it is and why it exists, then go deeper when a task or Docker/Kubernetes needs it.
+- Items marked (NEW) were missing from the original list.
+- Learning order is updated at the bottom.
+- Practise on a Fedora system for safe commands; use a disposable VM for anything touching users, partitions, formatting, firewalls or SSH config.
+
+1. LINUX FOUNDATIONS
+[ ] [Core] Linux kernel vs distribution vs GNU utilities
+[ ] [Core] User space vs kernel space
+[ ] [Core] Terminal vs shell vs command line
+[ ] [Core] Bash basics and shell configuration
+[ ] [Core] Linux distributions: Fedora/RHEL, Ubuntu/Debian
+[ ] [Core] Boot process: UEFI/BIOS, bootloader, kernel, initramfs, systemd
+[ ] [Core] Environment variables and PATH
+[ ] [Core] stdin, stdout, stderr
+[ ] [Core] Pipes, redirection, command chaining
+[ ] [Core] Exit codes and command substitution
+[ ] [Core] man pages, --help, info
+
+2. COMMAND-LINE AND FILE OPERATIONS
+[ ] [Core] pwd, ls, cd, mkdir, rmdir, touch
+[ ] [Core] cp, mv, rm, cat, less, head, tail
+[ ] [Core] echo, printf, history, type, which
+[ ] [Core] Absolute vs relative paths
+[ ] [Core] Hidden files and file types
+[ ] [Core] find, locate, file, stat
+[ ] [Core] grep and regular-expression basics
+[ ] [Core] sort, uniq, wc, cut, tr
+[ ] [Core] awk and sed fundamentals (simple one-liners)
+[ ] [Later] awk and sed beyond one-liners
+[ ] [Core] Archives and compression: tar, gzip, xz, zip, unzip
+[ ] [Core] Editors: vi/vim and nano
+[ ] [Core] (NEW) jq for JSON processing
+[ ] [Core] (NEW) diff and watch
+
+3. FILESYSTEM HIERARCHY
+[ ] [Core] Root directory and directory tree
+[ ] [Core] /home and /root
+[ ] [Core] /etc configuration
+[ ] [Core] /var and /var/log
+[ ] [Core] /tmp
+[ ] [Core] /usr, /bin, /sbin and usr-merge
+[ ] [Core] /opt
+[ ] [Core] /dev
+[ ] [Core] /proc and /sys
+[ ] [Core] /mnt and /media
+[ ] [Core] Configuration files and application data locations
+[ ] [Core] Symbolic links vs hard links
+
+4. USERS, GROUPS AND PERMISSIONS
+[ ] [Core] Root vs regular users
+[ ] [Core] UID and GID
+[ ] [Core] /etc/passwd, /etc/shadow, /etc/group
+[ ] [Core] Create, modify and delete users and groups
+[ ] [Core] sudo and su
+[ ] [Core] Read, write and execute permissions
+[ ] [Core] Owner, group and others
+[ ] [Core] Numeric and symbolic chmod
+[ ] [Core] chown and chgrp
+[ ] [Core] umask
+[ ] [Core] SUID, SGID and sticky bit
+[ ] [Core] ACLs: getfacl and setfacl
+[ ] [Core] Least privilege and service accounts
+[ ] [Core] Diagnose Permission denied errors
+
+5. PACKAGE MANAGEMENT
+[ ] [Core] Package managers and repositories
+[ ] [Core] Install, update, upgrade and remove packages
+[ ] [Core] Search packages and inspect installed versions
+[ ] [Core] Package dependencies and signing
+[ ] [Core] Fedora DNF and RPM
+[ ] [Core] Ubuntu/Debian APT and dpkg (concepts and basic commands)
+[ ] [Core] Install software from vendor repositories
+[ ] [Later] Basic source-code installation
+
+6. PROCESSES AND SYSTEMD
+[ ] [Core] Processes, PIDs, PPIDs and parent/child processes
+[ ] [Core] Foreground and background jobs
+[ ] [Core] Daemons
+[ ] [Core] ps, top, htop, pgrep, pidof
+[ ] [Core] Signals: SIGTERM, SIGKILL, SIGHUP
+[ ] [Core] kill, jobs, bg, fg, nohup
+[ ] [Core] Process priorities: nice and renice
+[ ] [Core] Zombie and orphan processes
+[ ] [Core] systemd and service units
+[ ] [Core] systemctl start, stop, restart, enable, disable, status
+[ ] [Core] Unit files and service dependencies
+[ ] [Core] Create and troubleshoot a custom systemd service
+[ ] [Core] Boot targets and startup troubleshooting
+
+7. LOGGING AND TROUBLESHOOTING
+[ ] [Core] System logs and application logs
+[ ] [Core] journalctl and systemd journal
+[ ] [Core] Follow logs in real time
+[ ] [Core] Filter logs by service, priority and time
+[ ] [Core] /var/log and common log files
+[ ] [Core] Log rotation and log retention
+[ ] [Core] dmesg and kernel messages
+[ ] [Core] lsof and identify which process owns a file or port
+[ ] [Core] Diagnose failed services and repeated restarts
+[ ] [Core] Diagnose CPU, memory and disk exhaustion
+[ ] [Core] Basic incident investigation workflow
+[ ] [Core] (NEW) Time, timezones and NTP: timedatectl, chrony
+
+8. LINUX NETWORKING
+[ ] [Core] IPv4 addressing
+[ ] [Later] Basic IPv6 (awareness)
+[ ] [Core] Public and private IP addresses
+[ ] [Core] Interfaces, MAC addresses and loopback
+[ ] [Core] CIDR, subnet masks and default gateways
+[ ] [Core] Routing tables
+[ ] [Core] DNS resolution and /etc/resolv.conf
+[ ] [Core] /etc/hosts and hostname resolution
+[ ] [Core] TCP vs UDP
+[ ] [Core] Ports, sockets and listening services
+[ ] [Core] ip addr, ip link and ip route
+[ ] [Core] ss and netstat concepts
+[ ] [Core] ping, curl, wget, dig, nslookup
+[ ] [Core] traceroute and nc
+[ ] [Core] (NEW) tcpdump basics
+[ ] [Core] (NEW) curl for calling and testing HTTP APIs
+[ ] [Core] Diagnose DNS, routing and connection failures
+[ ] [Core] Linux firewall concepts
+[ ] [Core] Fedora firewalld and firewall-cmd (Ubuntu: ufw awareness)
+[ ] [Later] nftables and iptables concepts
+[ ] [Core] Inbound vs outbound rules
+
+9. SSH AND REMOTE ADMINISTRATION
+[ ] [Core] SSH client and server
+[ ] [Core] Connect to a remote Linux server
+[ ] [Core] SSH key pairs and public-key authentication
+[ ] [Core] ssh-keygen, ssh-agent and ssh-add
+[ ] [Core] ~/.ssh/config
+[ ] [Core] Secure permissions for SSH files
+[ ] [Core] sshd configuration basics
+[ ] [Core] SCP and SFTP
+[ ] [Core] (NEW) rsync for copying and backups
+[ ] [Core] SSH tunnelling and port forwarding
+[ ] [Core] (NEW) Bastion / jump hosts (ProxyJump)
+[ ] [Core] (NEW) tmux or screen for persistent sessions
+[ ] [Core] Troubleshoot SSH authentication and connectivity
+[ ] [Core] Connect to an AWS EC2 Linux instance
+
+10. STORAGE AND FILESYSTEMS
+[ ] [Core] Block devices, disks and partitions
+[ ] [Core] lsblk, blkid and findmnt
+[ ] [Core] Filesystem purpose and types: ext4, XFS (Btrfs: awareness only)
+[ ] [Core] Format and mount filesystems (in a disposable lab)
+[ ] [Core] /etc/fstab and persistent mounts
+[ ] [Core] df, du and disk-space investigation
+[ ] [Core] Inodes
+[ ] [Core] Swap space
+[ ] [Later] LVM concepts: PV, VG and LV
+[ ] [Core] Mount permissions and ownership
+[ ] [Later] Filesystem checks and recovery concepts
+[ ] [Core] Backups and restore fundamentals
+[ ] [Core] Map an AWS EBS volume to a Linux block device and mount point
+
+11. BASH SCRIPTING AND AUTOMATION
+[ ] [Core] Shebang and executable scripts
+[ ] [Core] Variables and quoting
+[ ] [Core] Positional parameters and command-line arguments
+[ ] [Core] if, elif, else and case
+[ ] [Core] for and while loops
+[ ] [Core] Functions and arrays
+[ ] [Core] Command substitution
+[ ] [Core] Exit codes and set -euo pipefail concepts
+[ ] [Core] Error handling and input validation
+[ ] [Core] stdout/stderr and logging
+[ ] [Core] Debug with bash -x
+[ ] [Core] Environment variables
+[ ] [Core] cron and crontab
+[ ] [Core] systemd timers
+[ ] [Core] Idempotent scripts
+[ ] [Core] Write scripts for backups, health checks and housekeeping
+[ ] [Core] (NEW) trap, getopts and shellcheck
+
+12. MONITORING AND PERFORMANCE
+[ ] [Core] CPU usage and load average
+[ ] [Core] RAM, swap and memory pressure
+[ ] [Core] Disk capacity and disk I/O
+[ ] [Core] Network interfaces and traffic
+[ ] [Core] top, htop, free, uptime
+[ ] [Core] vmstat, iostat and sar
+[ ] [Core] dmesg and OOM-killer basics
+[ ] [Core] lsof and open files
+[ ] [Core] Identify resource-heavy processes
+[ ] [Core] Investigate slow or unresponsive servers
+[ ] [Core] Establish basic resource thresholds and alerts
+
+13. LINUX SECURITY
+[ ] [Core] Principle of least privilege
+[ ] [Core] Secure user and service accounts
+[ ] [Core] SSH hardening
+[ ] [Core] Firewall configuration
+[ ] [Core] Security updates and patching
+[ ] [Core] File permission hardening
+[ ] [Core] SELinux modes: enforcing, permissive, disabled
+[ ] [Core] Inspect SELinux with getenforce, sestatus and ausearch
+[ ] [Later] SELinux contexts, labels and policy in depth
+[ ] [Core] (NEW) AppArmor awareness (Ubuntu's counterpart to SELinux)
+[ ] [Later] Linux capabilities
+[ ] [Core] TLS, certificates and private keys
+[ ] [Core] Secrets-handling fundamentals
+[ ] [Core] Basic audit and security logs
+
+14. GIT AND APPLICATION OPERATIONS
+[ ] [Core] Git init, clone, status, add, commit, push and pull
+[ ] [Core] Branches, merge and rebase basics
+[ ] [Core] Resolve merge conflicts
+[ ] [Core] .gitignore
+[ ] [Core] SSH authentication with Git hosting platforms
+[ ] [Core] Install and manage application runtimes
+[ ] [Core] Run applications from the terminal
+[ ] [Core] Configure applications with environment variables
+[ ] [Core] Understand config files, logs and exit codes
+[ ] [Core] Run an application as a non-root user
+
+15. CLOUD- AND CONTAINER-RELEVANT LINUX CONCEPTS
+[ ] [Core] Virtual machines vs containers
+[ ] [Later] Linux namespaces: PID, network, mount, user and IPC
+[ ] [Later] cgroups and resource limits
+[ ] [Core] ulimit
+[ ] [Later] Linux capabilities and privilege boundaries
+[ ] [Later] Container networking and bridge concepts
+[ ] [Later] Overlay filesystems and container storage concepts
+[ ] [Core] Reverse proxy fundamentals
+[ ] [Core] (NEW) Install and configure nginx as a web server and reverse proxy
+[ ] [Core] Load-balancer fundamentals
+[ ] [Core] NFS and remote filesystem basics
+[ ] [Core] Kernel modules and sysctl basics
+[ ] [Core] Understand how Docker uses Linux kernel features (concept level)
+[ ] [Core] (NEW) cloud-init and EC2 user data
+[ ] [Core] (NEW) EC2 instance metadata service (IMDS)
+
+16. PRACTICAL COMPETENCY CHECKS
+[ ] Navigate and investigate a Linux server without a GUI
+[ ] Create a user and configure least-privilege access
+[ ] Diagnose and fix a file-permission problem
+[ ] Install and update software with the package manager
+[ ] Create a systemd service for a small application
+[ ] Find why a service failed using journalctl
+[ ] Find which process is listening on a port
+[ ] Diagnose a DNS or network-connectivity problem
+[ ] Attach, mount and persist a test data volume
+[ ] Write a Bash health-check script
+[ ] Schedule the script with cron or a systemd timer
+[ ] Secure SSH access to a test VM
+[ ] Inspect CPU, RAM, disk and process usage
+[ ] Read logs and write a short incident report
+[ ] (NEW) Deploy nginx, serve a page, open the firewall port and read its logs
+[ ] (NEW) Launch an EC2 instance with user data that installs and starts a service, then SSH in and verify
+
+SUGGESTED LEARNING ORDER
+1. Sections 1-4: command line, filesystem, users and permissions
+2. Sections 5-7: packages, processes, systemd and logs
+3. Sections 8-10: networking, SSH and storage
+4. Sections 11-12: Bash scripting and monitoring
+5. Sections 13-14: security, Git and application operations
+6. Section 15: cloud and container-relevant concepts ([Core] items first; [Later] items when you start Docker)
+7. Section 16: practical competency checks. Start doing these after each group above instead of waiting until the end.
+
+YOUTUBE COURSE — PRIMARY
+Abhishek Veeramalla — Complete Linux Course with Networking and Shell Scripting
+https://www.youtube.com/watch?v=29eDuMjsEF8
+
+Use the course as the main guided walkthrough, not as proof that every checklist item is covered. Pause and practise each topic on your Fedora system or a disposable Linux VM.
+
+YOUTUBE SUPPLEMENT
+Learn Linux TV
+https://www.youtube.com/@LearnLinuxTV
+
+Useful for filling gaps in systemd, storage, permissions, administration and individual Linux topics.
+
+COMMUNITY CONTEXT
+A DevOps community discussion recommended Learn Linux TV for Linux learning:
+https://www.reddit.com/r/devops/comments/1fq1y1v/
+
+A Linux beginner discussion also named Learn Linux TV as a favourite:
+https://www.reddit.com/r/linux4noobs/comments/1fsgzln/
+
+These are community recommendations for the channel, not independent reviews of the exact Abhishek Veeramalla course.
+
+NOTES
+- You do not need to master every advanced kernel topic before starting Docker.
+- Aim to become comfortable administering and troubleshooting a Linux server.
+- Practise safely. Use a VM or disposable test instance for destructive storage, firewall and system configuration exercises.
+- For Fedora, prioritise DNF, systemd, firewalld and SELinux. Learn APT basics too because Ubuntu is common in cloud environments.
+- Hands-on repetition matters more than watching. Finish the Section 16 checks for each group of sections as you go.
