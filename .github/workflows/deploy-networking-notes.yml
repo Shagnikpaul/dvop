@@ -31,7 +31,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site/topics
-          cn/index.html computer_networking/notes/style.css computer_networking/notes/content-map.md _site/
+          cn/index.html cn/style.css cn/content-map.md _site/
           cp cn/topics/*.html _site/topics/
 
       - name: Upload site artifact
