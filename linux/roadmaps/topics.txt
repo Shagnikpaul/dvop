@@ -265,31 +265,3 @@ SUGGESTED LEARNING ORDER
 5. Sections 13-14: security, Git and application operations
 6. Section 15: cloud and container-relevant concepts ([Core] items first; [Later] items when you start Docker)
 7. Section 16: practical competency checks. Start doing these after each group above instead of waiting until the end.
-
-YOUTUBE COURSE — PRIMARY
-Abhishek Veeramalla — Complete Linux Course with Networking and Shell Scripting
-https://www.youtube.com/watch?v=29eDuMjsEF8
-
-Use the course as the main guided walkthrough, not as proof that every checklist item is covered. Pause and practise each topic on your Fedora system or a disposable Linux VM.
-
-YOUTUBE SUPPLEMENT
-Learn Linux TV
-https://www.youtube.com/@LearnLinuxTV
-
-Useful for filling gaps in systemd, storage, permissions, administration and individual Linux topics.
-
-COMMUNITY CONTEXT
-A DevOps community discussion recommended Learn Linux TV for Linux learning:
-https://www.reddit.com/r/devops/comments/1fq1y1v/
-
-A Linux beginner discussion also named Learn Linux TV as a favourite:
-https://www.reddit.com/r/linux4noobs/comments/1fsgzln/
-
-These are community recommendations for the channel, not independent reviews of the exact Abhishek Veeramalla course.
-
-NOTES
-- You do not need to master every advanced kernel topic before starting Docker.
-- Aim to become comfortable administering and troubleshooting a Linux server.
-- Practise safely. Use a VM or disposable test instance for destructive storage, firewall and system configuration exercises.
-- For Fedora, prioritise DNF, systemd, firewalld and SELinux. Learn APT basics too because Ubuntu is common in cloud environments.
-- Hands-on repetition matters more than watching. Finish the Section 16 checks for each group of sections as you go.
