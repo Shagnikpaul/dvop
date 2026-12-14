@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet Analysis with Wireshark and tcpdump — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 24 of 39</span><span><a href="23-linux-network-troubleshooting.html">‹ Prev</a> &nbsp; <a href="25-sdn-vxlan.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 24 <span class="badge s">Supplementary</span></div>
+<h1>Packet Analysis with Wireshark and tcpdump</h1>
+<div class="videos supp"><b>Supplementary topic</b> — not part of Professor Messer's playlist. Added because it is important for DevOps and cloud work.</div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">How capturing works</a></li><li><a href="#s2">The three-pane Wireshark window</a></li><li><a href="#s3">Capture filters versus display filters</a></li><li><a href="#s4">What to look for: reading common scenarios</a></li><li><a href="#s5">Handy Wireshark features</a></li><li><a href="#s6">tcpdump essentials</a></li><li><a href="#s7">Quick revision summary</a></li><li><a href="#s8">Important terminology</a></li><li><a href="#s9">References and further reading</a></li></ol></nav>
+<p>When logs and ping are not enough, a packet capture shows what really crossed the wire. <strong>Wireshark</strong> (graphical) and <strong>tcpdump</strong> (command-line) are the standard tools. This supplementary page teaches a practical way to capture, filter and read packets, tying together the OSI layers, TCP handshake and DNS/TLS pages.</p>
+
+<h2 id="s1">How capturing works</h2>
+<p>A network card normally only accepts frames addressed to it. A capture tool puts the interface into <strong>promiscuous mode</strong> (where possible) and copies every frame it sees. On a <em>switched</em> network you only see your own traffic plus broadcasts unless you capture on the right device, or use a <strong>SPAN / mirror port</strong> or a network tap. In the cloud you capture on the instance itself or use <strong>traffic mirroring</strong> (AWS VPC Traffic Mirroring, Azure vTAP, GCP Packet Mirroring). Encrypted payloads (HTTPS) stay unreadable, but handshakes, addresses, sizes and timing are still visible.</p>
+<div class="callout warn"><span class="tag">Be careful</span><p>Captures can contain passwords, tokens and personal data. Capture only where you are authorised, restrict file access, and delete files when done.</p></div>
+
+<h2 id="s2">The three-pane Wireshark window</h2>
+<figure>
+<svg viewBox="0 0 780 330" role="img" aria-label="Wireshark's three panes: packet list, packet details, packet bytes">
+<rect class="box" x="10" y="10" width="760" height="40" rx="3"/><text x="20" y="36" class="t-s">Display filter bar:  ip.addr == 10.0.1.20 &amp;&amp; tcp.port == 443</text>
+<rect class="boxa" x="10" y="60" width="760" height="100" rx="3"/><text x="20" y="80" class="t-b">1. Packet list</text><text x="20" y="100" class="t-s">No.   Time      Source        Destination   Protocol  Length  Info</text><text x="20" y="118" class="t-s">88    1.2034    10.0.1.20     72.14.247.19  TLSv1.3   2005    Application Data</text><text x="20" y="136" class="t-s">89    1.2061    72.14.247.19  10.0.1.20     TCP       66      443 → 51022 [ACK]</text>
+<rect class="boxg" x="10" y="170" width="760" height="100" rx="3"/><text x="20" y="190" class="t-b">2. Packet details (one expandable line per layer)</text><text x="20" y="208" class="t-s">▸ Frame 88: 2005 bytes on wire            ← Layer 1 metadata</text><text x="20" y="224" class="t-s">▸ Ethernet II, Src / Dst MAC               ← Layer 2</text><text x="20" y="240" class="t-s">▸ Internet Protocol v4, Src / Dst IP       ← Layer 3</text><text x="20" y="256" class="t-s">▸ Transmission Control Protocol, ports      ← Layer 4     ▸ TLS …  ← Layers 5-7</text>
+<rect class="boxw" x="10" y="280" width="760" height="40" rx="3"/><text x="20" y="298" class="t-b">3. Packet bytes</text><text x="120" y="298" class="t-s">0000  45 00 07 d5 …  (hexadecimal and ASCII of the raw frame)</text>
+</svg>
+<figcaption>Top: list of frames. Middle: the selected frame decoded layer by layer (this is the OSI model, visible). Bottom: raw bytes.</figcaption>
+</figure>
+
+<h2 id="s3">Capture filters versus display filters</h2>
+<table>
+<tr><th></th><th>Capture filter</th><th>Display filter</th></tr>
+<tr><td>Applied</td><td>Before capture: packets not matching are never stored</td><td>After capture: hides packets, nothing is lost</td></tr>
+<tr><td>Syntax</td><td>BPF (same as tcpdump): <code>host 10.0.1.20 and port 443</code></td><td>Wireshark: <code>ip.addr == 10.0.1.20 &amp;&amp; tcp.port == 443</code></td></tr>
+<tr><td>Use</td><td>Large or long captures, performance</td><td>Exploring and analysis</td></tr>
+</table>
+<h3>Useful display filters</h3>
+<table>
+<tr><th>Goal</th><th>Filter</th></tr>
+<tr><td>One host</td><td><code>ip.addr == 10.0.1.20</code></td></tr>
+<tr><td>Source or destination only</td><td><code>ip.src == 10.0.1.20</code>, <code>ip.dst == 10.0.1.20</code></td></tr>
+<tr><td>A port</td><td><code>tcp.port == 443</code>, <code>udp.port == 53</code></td></tr>
+<tr><td>A protocol</td><td><code>dns</code>, <code>http</code>, <code>tls</code>, <code>icmp</code>, <code>arp</code>, <code>dhcp</code></td></tr>
+<tr><td>TCP SYN (connection attempts)</td><td><code>tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0</code></td></tr>
+<tr><td>Resets</td><td><code>tcp.flags.reset == 1</code></td></tr>
+<tr><td>Retransmissions / problems</td><td><code>tcp.analysis.retransmission</code>, <code>tcp.analysis.flags</code></td></tr>
+<tr><td>DNS failures</td><td><code>dns.flags.rcode != 0</code></td></tr>
+<tr><td>TLS handshake</td><td><code>tls.handshake</code>; SNI: <code>tls.handshake.extensions_server_name</code></td></tr>
+<tr><td>HTTP errors</td><td><code>http.response.code &gt;= 400</code></td></tr>
+<tr><td>Follow a whole conversation</td><td>Right-click packet → <strong>Follow → TCP Stream</strong></td></tr>
+</table>
+
+<h2 id="s4">What to look for: reading common scenarios</h2>
+<h3>A healthy TCP connection</h3>
+<pre><code>1  10.0.1.20 → 10.0.2.5   TCP  [SYN]            Seq=0 Win=64240 MSS=1460
+2  10.0.2.5  → 10.0.1.20  TCP  [SYN, ACK]       Seq=0 Ack=1
+3  10.0.1.20 → 10.0.2.5   TCP  [ACK]            Seq=1 Ack=1
+4  10.0.1.20 → 10.0.2.5   TLS  Client Hello (SNI=api.example.com)
+5  10.0.2.5  → 10.0.1.20  TLS  Server Hello, Certificate, Finished …</code></pre>
+<h3>Symptom → what the capture shows</h3>
+<table>
+<tr><th>Symptom</th><th>In the capture</th><th>Meaning</th></tr>
+<tr><td>Connection timed out</td><td>SYN repeated (1 s, 2 s, 4 s … retransmissions), no SYN-ACK</td><td>Dropped by a firewall/security group, wrong route, host down</td></tr>
+<tr><td>Connection refused</td><td>SYN answered by <code>RST, ACK</code></td><td>Host reachable, no listener (or a firewall that rejects)</td></tr>
+<tr><td>Slow downloads</td><td>Many <code>Retransmission</code> / <code>Dup ACK</code>, low window (<code>Zero Window</code>)</td><td>Packet loss/congestion, or a receiver that cannot keep up</td></tr>
+<tr><td>Large transfers hang over VPN</td><td>Big packets sent repeatedly; ICMP "Fragmentation needed" or none arriving</td><td>MTU/Path MTU Discovery problem</td></tr>
+<tr><td>Site "can't be found"</td><td>DNS query with no response, or response <code>NXDOMAIN</code>/<code>SERVFAIL</code></td><td>Resolver unreachable or name missing</td></tr>
+<tr><td>No IP address</td><td>Repeated DHCP Discover, no Offer</td><td>No DHCP server/relay reachable</td></tr>
+<tr><td>HTTPS fails immediately</td><td>Client Hello followed by TLS Alert (<code>bad_certificate</code>, <code>handshake_failure</code>, <code>protocol_version</code>)</td><td>Certificate trust/name mismatch or incompatible TLS settings</td></tr>
+<tr><td>Unexpected duplicates MAC/IP</td><td>ARP replies for the same IP from two MACs</td><td>IP conflict or ARP spoofing</td></tr>
+</table>
+
+<h2 id="s5">Handy Wireshark features</h2>
+<ul>
+<li><strong>Statistics → Conversations / Endpoints / Protocol Hierarchy</strong> — who talks most, which protocols dominate.</li>
+<li><strong>Statistics → I/O Graph</strong> — traffic over time; spot bursts.</li>
+<li><strong>Analyze → Expert Information</strong> — lists retransmissions, resets, warnings automatically.</li>
+<li><strong>Statistics → Flow Graph</strong> — sequence diagram of a conversation.</li>
+<li><strong>Edit → Preferences → Name Resolution</strong> — show names instead of addresses (turn off for accuracy).</li>
+<li><strong>TLS decryption</strong> — if the client writes TLS session keys with <code>SSLKEYLOGFILE</code> you can load them into Wireshark and view the decrypted HTTP — for your own debugging only.</li>
+<li><strong>tshark</strong> — command-line Wireshark: <code>tshark -r capture.pcap -Y "dns" -T fields -e ip.src -e dns.qry.name</code></li>
+</ul>
+
+<h2 id="s6">tcpdump essentials</h2>
+<pre><code>sudo tcpdump -D                              <span class="c"># list interfaces</span>
+sudo tcpdump -i eth0 -nn -c 100              <span class="c"># 100 packets, no name resolution</span>
+sudo tcpdump -i eth0 -nn 'host 10.0.2.5 and tcp port 443'
+sudo tcpdump -i eth0 -nn icmp
+sudo tcpdump -i any -nn udp port 53 -vv      <span class="c"># DNS, verbose</span>
+sudo tcpdump -i eth0 -s 0 -w out.pcap        <span class="c"># full packets to file; open in Wireshark</span>
+sudo tcpdump -r out.pcap -nn 'tcp[tcpflags] &amp; tcp-rst != 0'</code></pre>
+<p>Operators: <code>host</code>, <code>net 10.0.0.0/16</code>, <code>port</code>, <code>portrange</code>, <code>src</code>/<code>dst</code>, combined with <code>and</code>, <code>or</code>, <code>not</code>. Rotate large captures: <code>-C 100 -W 10</code> (ten 100 MB files).</p>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>Capture on the instance with <code>tcpdump</code>, copy the <code>.pcap</code> out (<code>scp</code>, S3) and analyse in Wireshark. For containers use an ephemeral debug container sharing the pod's network namespace (<code>kubectl debug -it pod/app --image=nicolaka/netshoot --target=app</code>) and run <code>tcpdump -i any</code>.</li>
+<li>Typical findings: security-group drops (SYN without reply), load balancers resetting idle connections (RST after timeout), health-check packets, MTU black holes, DNS delays (slow first request), TLS version/cipher mismatch after hardening.</li>
+<li>Check <em>both</em> sides: capture at the client and the server. If a packet leaves the client but never appears at the server, something in between dropped it.</li>
+<li>For services behind TLS-terminating proxies, capture between the proxy and the backend to see the plain HTTP.</li>
+</ul></div>
+
+<h2 id="s7">Quick revision summary</h2>
+<ul>
+<li>Wireshark shows each packet layer by layer (Frame → Ethernet → IP → TCP/UDP → application), matching the OSI model.</li>
+<li>Capture filters (BPF) limit what is recorded; display filters hide what is shown.</li>
+<li>SYN with no reply = dropped; SYN → RST = refused; retransmissions = loss; zero window = receiver slow; ICMP frag-needed = MTU.</li>
+<li>tcpdump on servers, <code>-w file.pcap</code>, analyse later in Wireshark.</li>
+<li>Switches limit what you can see; use mirroring on the right port; secure and delete captures.</li>
+</ul>
+
+<h2 id="s8">Important terminology</h2>
+<dl class="terms">
+<dt>Promiscuous mode</dt><dd>NIC accepts all frames seen, not only those addressed to it.</dd>
+<dt>SPAN / port mirroring</dt><dd>Switch copies traffic of a port/VLAN to a monitoring port.</dd>
+<dt>BPF</dt><dd>Berkeley Packet Filter: the capture-filter syntax of tcpdump.</dd>
+<dt>pcap / pcapng</dt><dd>Capture file formats.</dd>
+<dt>Stream</dt><dd>All packets belonging to one TCP/UDP conversation.</dd>
+</dl>
+
+<h2 id="s9">References and further reading</h2>
+<ul class="refs">
+<li>Wireshark — <a href="https://www.wireshark.org/docs/wsug_html_chunked/">User's Guide</a> and <a href="https://wiki.wireshark.org/DisplayFilters">Display Filters wiki</a></li>
+<li>tcpdump — <a href="https://www.tcpdump.org/manpages/pcap-filter.7.html">pcap-filter syntax</a></li>
+<li>AWS — <a href="https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html">VPC Traffic Mirroring</a></li>
+</ul>
+
+<div class="pager"><a href="23-linux-network-troubleshooting.html"><small>← Previous topic</small>Linux Network Troubleshooting for DevOps</a><a class="next" href="25-sdn-vxlan.html"><small>Next topic →</small>Software Defined Networking and VXLAN</a></div>
+</main></body></html>

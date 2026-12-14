@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TCP and UDP in Depth — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 7 of 39</span><span><a href="06-introduction-to-ip.html">‹ Prev</a> &nbsp; <a href="08-common-ports.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 07 <span class="badge s">Supplementary</span></div>
+<h1>TCP and UDP in Depth</h1>
+<div class="videos supp"><b>Supplementary topic</b> — not part of Professor Messer's playlist. Added because it is important for DevOps and cloud work.</div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">TCP segment structure</a></li><li><a href="#s2">UDP datagram structure</a></li><li><a href="#s3">The three-way handshake</a></li><li><a href="#s4">Closing a connection</a></li><li><a href="#s5">Reliability: acknowledgements, retransmission and windows</a></li><li><a href="#s6">MTU, MSS and fragmentation</a></li><li><a href="#s7">TCP versus UDP: choosing</a></li><li><a href="#s8">Reading connection problems</a></li><li><a href="#s9">Quick revision summary</a></li><li><a href="#s10">Important terminology</a></li><li><a href="#s11">References and further reading</a></li></ol></nav>
+<p>The <a href="06-introduction-to-ip.html">previous page</a> compared TCP and UDP at a high level. DevOps work needs more: you will read "connection refused", "connection timed out" and "connection reset" errors, tune timeouts on load balancers, and wonder why large payloads hang over a VPN. This page explains the mechanisms behind those symptoms.</p>
+
+<h2 id="s1">TCP segment structure</h2>
+<figure>
+<svg viewBox="0 0 700 330" role="img" aria-label="TCP header fields">
+<g class="t-s"><text x="10" y="14">0</text><text x="330" y="14">16</text><text x="660" y="14">31</text></g>
+<rect class="boxg" x="10" y="20" width="340" height="40"/><text x="180" y="45" text-anchor="middle" class="t-g">Source port (16)</text>
+<rect class="boxg" x="350" y="20" width="340" height="40"/><text x="520" y="45" text-anchor="middle" class="t-g">Destination port (16)</text>
+<rect class="boxa" x="10" y="60" width="680" height="40"/><text x="350" y="85" text-anchor="middle">Sequence number (32) — position of the first byte in this segment</text>
+<rect class="boxa" x="10" y="100" width="680" height="40"/><text x="350" y="125" text-anchor="middle">Acknowledgement number (32) — next byte the sender expects to receive</text>
+<rect class="box" x="10" y="140" width="80" height="40"/><text x="50" y="157" text-anchor="middle" class="t-s">Data</text><text x="50" y="171" text-anchor="middle" class="t-s">offset</text>
+<rect class="box" x="90" y="140" width="60" height="40"/><text x="120" y="164" text-anchor="middle" class="t-s">Reserved</text>
+<rect class="boxw" x="150" y="140" width="200" height="40"/><text x="250" y="157" text-anchor="middle" class="t-w">Flags</text><text x="250" y="171" text-anchor="middle" class="t-s">CWR ECE URG ACK PSH RST SYN FIN</text>
+<rect class="boxa" x="350" y="140" width="340" height="40"/><text x="520" y="165" text-anchor="middle">Window size (16) — flow control</text>
+<rect class="box" x="10" y="180" width="340" height="40"/><text x="180" y="205" text-anchor="middle" class="t-s">Checksum (16)</text>
+<rect class="box" x="350" y="180" width="340" height="40"/><text x="520" y="205" text-anchor="middle" class="t-s">Urgent pointer (16)</text>
+<rect class="box" x="10" y="220" width="680" height="40"/><text x="350" y="245" text-anchor="middle" class="t-s">Options (MSS, window scale, SACK, timestamps) + padding</text>
+<rect class="box" x="10" y="260" width="680" height="50" style="stroke-dasharray:4 3"/><text x="350" y="290" text-anchor="middle">Data (payload)</text>
+</svg>
+<figcaption>TCP header: 20 bytes minimum plus options.</figcaption>
+</figure>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td>Source / destination port</td><td>Identify the sending and receiving applications.</td></tr>
+<tr><td>Sequence number</td><td>Numbers every byte sent, so data can be ordered and lost data identified.</td></tr>
+<tr><td>Acknowledgement number</td><td>"I have received everything up to byte N−1; send N next."</td></tr>
+<tr><td>Flags</td><td><strong>SYN</strong> start a connection; <strong>ACK</strong> acknowledgement; <strong>FIN</strong> graceful close; <strong>RST</strong> abort; <strong>PSH</strong> deliver now.</td></tr>
+<tr><td>Window size</td><td>How many bytes the receiver can accept right now (flow control).</td></tr>
+<tr><td>Checksum</td><td>Detects corruption.</td></tr>
+<tr><td>Options</td><td>MSS, window scaling, selective acknowledgements (SACK), timestamps.</td></tr>
+</table>
+
+<h2 id="s2">UDP datagram structure</h2>
+<figure>
+<svg viewBox="0 0 700 150" role="img" aria-label="UDP header: four 16-bit fields">
+<g class="t-s"><text x="10" y="14">0</text><text x="330" y="14">16</text><text x="660" y="14">31</text></g>
+<rect class="boxg" x="10" y="20" width="340" height="40"/><text x="180" y="45" text-anchor="middle" class="t-g">Source port (16)</text>
+<rect class="boxg" x="350" y="20" width="340" height="40"/><text x="520" y="45" text-anchor="middle" class="t-g">Destination port (16)</text>
+<rect class="box" x="10" y="60" width="340" height="40"/><text x="180" y="85" text-anchor="middle" class="t-s">Length (16)</text>
+<rect class="box" x="350" y="60" width="340" height="40"/><text x="520" y="85" text-anchor="middle" class="t-s">Checksum (16)</text>
+<rect class="box" x="10" y="100" width="680" height="40" style="stroke-dasharray:4 3"/><text x="350" y="125" text-anchor="middle">Data</text>
+</svg>
+<figcaption>UDP header is only 8 bytes: ports, length and checksum. Nothing else.</figcaption>
+</figure>
+
+<h2 id="s3">The three-way handshake</h2>
+<p><strong>Why.</strong> Before sending data, both sides must agree they are ready and exchange starting sequence numbers. TCP does this with three messages.</p>
+<figure>
+<svg viewBox="0 0 760 330" role="img" aria-label="TCP three-way handshake">
+<text x="110" y="24" text-anchor="middle" class="t-b">Client</text><text x="650" y="24" text-anchor="middle" class="t-b">Server</text>
+<path class="ln" d="M110 34 L110 310 M650 34 L650 310"/>
+<path class="lna" d="M110 80 L640 110"/><polygon points="650,112 636,104 634,116" fill="#6cb4ee"/>
+<text x="380" y="82" text-anchor="middle" class="t-a">1. SYN  (seq = x)</text>
+<path class="lng" d="M650 150 L120 180"/><polygon points="110,182 124,174 126,186" fill="#8fd19e"/>
+<text x="380" y="150" text-anchor="middle" class="t-g">2. SYN-ACK  (seq = y, ack = x+1)</text>
+<path class="lna" d="M110 220 L640 250"/><polygon points="650,252 636,244 634,256" fill="#6cb4ee"/>
+<text x="380" y="222" text-anchor="middle" class="t-a">3. ACK  (ack = y+1)</text>
+<text x="20" y="130" class="t-s">SYN-SENT</text><text x="20" y="200" class="t-s">ESTABLISHED</text>
+<text x="670" y="130" class="t-s">SYN-RECEIVED</text><text x="670" y="270" class="t-s">ESTABLISHED</text>
+<text x="380" y="300" text-anchor="middle" class="t-s">Data can now flow in both directions.</text>
+</svg>
+<figcaption>Client sends SYN, server answers SYN-ACK, client confirms with ACK.</figcaption>
+</figure>
+<ol>
+<li><strong>SYN</strong> — the client says "I want to connect; my starting sequence number is x".</li>
+<li><strong>SYN-ACK</strong> — the server says "OK; my starting number is y, and I expect x+1 next".</li>
+<li><strong>ACK</strong> — the client says "Received; I expect y+1 next". The connection is established.</li>
+</ol>
+
+<h2 id="s4">Closing a connection</h2>
+<p>A graceful close uses <strong>FIN</strong> and <strong>ACK</strong> in each direction (often seen as a four-step exchange: FIN → ACK, FIN → ACK, because each direction is closed independently). An abrupt close uses <strong>RST</strong> (reset), which immediately kills the connection. After closing, the side that closed first keeps the connection in <code>TIME_WAIT</code> for a short period (typically 60 s on Linux) to absorb stray packets.</p>
+
+<h2 id="s5">Reliability: acknowledgements, retransmission and windows</h2>
+<ul>
+<li>Every byte is numbered. The receiver acknowledges up to which byte it has received in order.</li>
+<li>If the sender gets no acknowledgement within a <strong>retransmission timeout</strong>, or receives several duplicate ACKs, it resends the missing segment.</li>
+<li><strong>Flow control</strong> (receiver protection): the receiver advertises a <em>window</em> — how much unacknowledged data it will accept. A tiny or zero window means the receiver is overwhelmed.</li>
+<li><strong>Congestion control</strong> (network protection): the sender starts slowly (slow start) and grows its sending rate until it detects packet loss, then backs off. Algorithms include Reno, CUBIC and BBR.</li>
+</ul>
+
+<h2 id="s6">MTU, MSS and fragmentation</h2>
+<p><strong>MTU</strong> (Maximum Transmission Unit) is the largest IP packet a link can carry. Standard Ethernet is <strong>1500 bytes</strong>. <strong>MSS</strong> (Maximum Segment Size) is the largest amount of <em>TCP data</em> in one segment: MTU − 20 (IP header) − 20 (TCP header) = <strong>1460 bytes</strong> on standard Ethernet. The MSS is announced in the SYN packets.</p>
+<figure>
+<svg viewBox="0 0 760 170" role="img" aria-label="MTU 1500 broken into IP header, TCP header and 1460 bytes of data">
+<rect class="boxw" x="10" y="40" width="740" height="60" rx="3" style="fill:none"/><text x="20" y="32" class="t-w">MTU = 1500 bytes (largest IP packet on the link)</text>
+<rect class="boxg" x="10" y="40" width="90" height="60"/><text x="55" y="75" text-anchor="middle" class="t-s">IP 20</text>
+<rect class="boxa" x="100" y="40" width="90" height="60"/><text x="145" y="75" text-anchor="middle" class="t-s">TCP 20</text>
+<rect class="box" x="190" y="40" width="560" height="60"/><text x="470" y="75" text-anchor="middle">Data = MSS = 1460 bytes</text>
+<text x="10" y="140" class="t-s">With a VPN or tunnel adding headers (IPsec ≈ 50–73 bytes, VXLAN 50, GRE 24), the usable MTU shrinks, so MSS must shrink too.</text>
+</svg>
+<figcaption>MTU vs MSS on standard Ethernet. Jumbo frames (MTU 9000) are used inside some data centres and clouds.</figcaption>
+</figure>
+<p><strong>What goes wrong.</strong> If a packet is bigger than the MTU of some link on the path, either a router <strong>fragments</strong> it (splits it into pieces, which hurts performance) or, when the Don't Fragment bit is set, drops it and returns an ICMP "Fragmentation needed" message. This is <strong>Path MTU Discovery</strong>. If a firewall blocks those ICMP messages, large packets silently vanish: small requests work (ping, TCP handshake, short responses) while large ones hang — a classic "black hole" problem often seen with VPNs and tunnels.</p>
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<p>Symptom: SSH logs in but freezes on a big output; HTTPS site loads partially; works on Wi-Fi but not over a VPN. Test with <code>ping -M do -s 1472 host</code> (Linux; 1472 + 28 header bytes = 1500) and lower the size until it passes. Fixes: allow ICMP type 3 code 4, lower the interface MTU, or clamp the MSS on the VPN/firewall. AWS VPCs support jumbo frames (9001) inside a VPC but 1500 across the Internet and VPNs.</p></div>
+
+<h2 id="s7">TCP versus UDP: choosing</h2>
+<table>
+<tr><th>Need</th><th>Choice</th><th>Why</th></tr>
+<tr><td>Web pages, APIs, databases, SSH, email</td><td>TCP</td><td>Every byte must arrive correctly and in order</td></tr>
+<tr><td>DNS queries</td><td>UDP (TCP for large answers/zone transfers)</td><td>One small request and reply; a handshake would double the cost</td></tr>
+<tr><td>Live video/voice, gaming</td><td>UDP</td><td>A late packet is useless; better to skip it than wait</td></tr>
+<tr><td>DHCP, NTP, SNMP, syslog</td><td>UDP</td><td>Simple request/response or fire-and-forget</td></tr>
+<tr><td>HTTP/3 (QUIC)</td><td>UDP</td><td>Builds its own reliability and encryption on top of UDP, avoiding TCP's head-of-line blocking and enabling faster setup</td></tr>
+</table>
+
+<h2 id="s8">Reading connection problems</h2>
+<table>
+<tr><th>Symptom</th><th>Typical meaning</th></tr>
+<tr><td><strong>Connection refused</strong></td><td>The host answered with RST: nothing is listening on that port (service down, wrong port, bound to another interface).</td></tr>
+<tr><td><strong>Connection timed out</strong></td><td>No reply at all to SYN: a firewall/security group is dropping packets, wrong IP/route, or host is down.</td></tr>
+<tr><td><strong>Connection reset</strong></td><td>An established connection was killed (RST) by the app, a proxy, or a firewall idle timeout.</td></tr>
+<tr><td>Many <code>SYN_RECV</code> sockets</td><td>Possible SYN flood or overloaded server.</td></tr>
+<tr><td>Many <code>TIME_WAIT</code></td><td>Lots of short connections; consider keep-alives or connection pooling.</td></tr>
+</table>
+
+<h2 id="s9">Quick revision summary</h2>
+<ul>
+<li>TCP header: ports, sequence, acknowledgement, flags, window, checksum, options (≥20 bytes). UDP header: ports, length, checksum (8 bytes).</li>
+<li>Three-way handshake: SYN → SYN-ACK → ACK. Close: FIN/ACK each way, or RST to abort.</li>
+<li>Reliability = sequence numbers + ACKs + retransmission; flow control = window; congestion control = slow start/back-off.</li>
+<li>MTU 1500; MSS 1460; tunnels reduce the effective MTU; blocked ICMP breaks Path MTU Discovery.</li>
+<li>Refused = no listener (RST); timed out = packets dropped; reset = connection killed.</li>
+</ul>
+
+<h2 id="s10">Important terminology</h2>
+<dl class="terms">
+<dt>SYN / ACK / FIN / RST</dt><dd>TCP flags for start, acknowledge, finish and reset.</dd>
+<dt>Window</dt><dd>Amount of unacknowledged data a receiver allows.</dd>
+<dt>MTU / MSS</dt><dd>Largest packet on a link / largest TCP payload per segment.</dd>
+<dt>PMTUD</dt><dd>Path MTU Discovery, finding the smallest MTU along a path.</dd>
+<dt>QUIC</dt><dd>Encrypted, reliable transport built on UDP; the basis of HTTP/3.</dd>
+</dl>
+
+<h2 id="s11">References and further reading</h2>
+<ul class="refs">
+<li>RFC 9293 — Transmission Control Protocol (TCP). RFC 768 — UDP. RFC 1191 — Path MTU Discovery. RFC 9000 — QUIC.</li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/network-layer/what-is-mtu/">What is MTU?</a> and <a href="https://www.cloudflare.com/learning/ddos/glossary/user-datagram-protocol-udp/">What is UDP?</a></li>
+<li>AWS — <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html">Network maximum transmission unit (MTU) for your EC2 instance</a></li>
+</ul>
+
+<div class="pager"><a href="06-introduction-to-ip.html"><small>← Previous topic</small>Introduction to IP</a><a class="next" href="08-common-ports.html"><small>Next topic →</small>Common Ports and Protocols</a></div>
+</main></body></html>

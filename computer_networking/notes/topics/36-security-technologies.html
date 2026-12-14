@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security Technologies and Segmentation Enforcement — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 36 of 39</span><span><a href="35-authentication.html">‹ Prev</a> &nbsp; <a href="37-device-security-rules.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 36 <span class="badge o">Professor Messer</span></div>
+<h1>Security Technologies and Segmentation Enforcement</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 40</b>: Security Technologies <span class="badge">Objective 4.1</span>; <b>Video 41</b>: Segmentation Enforcement <span class="badge">Objective 4.1</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">Honeypots and honeynets</a></li><li><a href="#s2">Risk, vulnerability, exploit and threat</a></li><li><a href="#s3">The CIA triad</a></li><li><a href="#s4">Network segmentation</a></li><li><a href="#s5">Quick revision summary</a></li><li><a href="#s6">Important terminology</a></li><li><a href="#s7">References and further reading</a></li></ol></nav>
+<p>This page combines two videos: <strong>Security Technologies</strong> (Video 40: honeypots, honeynets, risk, vulnerability, exploit, threat, and the CIA triad) and <strong>Segmentation Enforcement</strong> (Video 41: separating devices and networks for security, performance and compliance — including IoT, ICS/SCADA, OT, guest and BYOD networks).</p>
+
+<h2 id="s1">Honeypots and honeynets</h2>
+<p>Attacks are mostly automated scripts probing many systems at once, not people typing. Defenders can learn from them by deploying deliberately attractive <em>fake</em> systems.</p>
+<ul>
+<li><strong>Honeypot:</strong> a decoy system (often virtual) with no real business value, designed to look vulnerable. Any traffic to it is suspicious by definition, so it yields high-quality alerts and reveals attacker tools and methods. Many open-source honeypots exist (Cowrie for SSH/Telnet, Dionaea, T-Pot, OpenCanary). Attackers are good at spotting fakes, so it is an arms race.</li>
+<li><strong>Honeynet:</strong> a whole decoy network — servers, workstations, routers, firewalls, switches, proxies, a NAS — that makes the deception more believable and lets you watch an attacker move laterally (workstation → server → NAS).</li>
+<li><strong>Honeytoken / canary:</strong> a fake credential, file or database record that triggers an alert when used.</li>
+</ul>
+<p>Keep honeypots isolated from production so a compromised decoy cannot become a stepping stone. Project Honey Pot (projecthoneypot.org) is one source of information.</p>
+
+<h2 id="s2">Risk, vulnerability, exploit and threat</h2>
+<figure>
+<svg viewBox="0 0 780 200" role="img" aria-label="Threat agent uses threat action to exploit a vulnerability, producing risk and impact">
+<rect class="boxr" x="10" y="60" width="150" height="70" rx="4"/><text x="85" y="88" text-anchor="middle" class="t-b">Threat agent</text><text x="85" y="106" text-anchor="middle" class="t-s">attacker, malware, flood</text>
+<rect class="boxw" x="230" y="60" width="150" height="70" rx="4"/><text x="305" y="88" text-anchor="middle" class="t-b">Exploit</text><text x="305" y="106" text-anchor="middle" class="t-s">technique / code used</text>
+<rect class="boxa" x="450" y="60" width="150" height="70" rx="4"/><text x="525" y="88" text-anchor="middle" class="t-b">Vulnerability</text><text x="525" y="106" text-anchor="middle" class="t-s">weakness in system</text>
+<rect class="box" x="670" y="60" width="100" height="70" rx="4"/><text x="720" y="88" text-anchor="middle" class="t-b">Impact</text><text x="720" y="106" text-anchor="middle" class="t-s">breach, outage</text>
+<path class="lna" d="M160 95 L230 95 M380 95 L450 95 M600 95 L670 95"/>
+<text x="390" y="170" text-anchor="middle" class="t-s">Risk = likelihood that a threat exploits a vulnerability × impact on the asset</text>
+</svg>
+<figcaption>How the terms relate.</figcaption>
+</figure>
+<table>
+<tr><th>Term</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><strong>Risk</strong></td><td>Exposure to harm; the likelihood and impact of something bad happening. Basis for business decisions: accept, mitigate, transfer (insure) or avoid</td><td>Opening a new internet-facing application</td></tr>
+<tr><td><strong>Vulnerability</strong></td><td>A weakness: software flaw, missing patch, injection flaw, broken authentication, data exposure, <strong>misconfiguration</strong>. It exists whether or not it has been discovered (zero-day if no patch exists)</td><td>Unpatched OS; open S3 bucket; default password</td></tr>
+<tr><td><strong>Exploit</strong></td><td>The method or code that takes advantage of a vulnerability — simple (hard-coded username) or a complex chain</td><td>Proof-of-concept script for a CVE</td></tr>
+<tr><td><strong>Threat</strong></td><td>Anything that could cause harm; <em>threat agent</em> performs a <em>threat action</em>. Includes accidents and natural events (fire, flood) as well as attackers</td><td>Ransomware gang; insider; flood</td></tr>
+<tr><td><strong>Breach</strong></td><td>The result: unauthorised access to systems or data (the video loosely calls the breach "the exploit")</td><td>Stolen customer database</td></tr>
+</table>
+<p>Vulnerabilities are catalogued as <strong>CVEs</strong> and scored with <strong>CVSS</strong>. Managing them: scan (Nessus, OpenVAS, Trivy), prioritise by severity and exposure, patch, verify, repeat.</p>
+
+<h2 id="s3">The CIA triad</h2>
+<table>
+<tr><th>Principle</th><th>Goal</th><th>Controls</th><th>Violated by</th></tr>
+<tr><td><strong>C</strong>onfidentiality</td><td>Only authorised parties can read</td><td>Encryption, access control, MFA</td><td>Data leak, eavesdropping</td></tr>
+<tr><td><strong>I</strong>ntegrity</td><td>Data not altered without detection</td><td>Hashing, digital signatures, checksums, change control</td><td>Tampering, man-in-the-middle</td></tr>
+<tr><td><strong>A</strong>vailability</td><td>Systems and data usable when needed</td><td>Redundancy, backups, DDoS protection, patching</td><td>DoS, hardware failure, ransomware</td></tr>
+</table>
+<p>Also called the AIC triad to avoid confusion with the Central Intelligence Agency. Security measures must not destroy availability — a perfectly "secure" system nobody can use has failed. Related: <strong>non-repudiation</strong> (proof someone did something), often added as a fourth property.</p>
+
+<h2 id="s4">Network segmentation</h2>
+<p>Segmentation divides a network into separate zones so that devices in one cannot freely talk to devices in another. It can be <strong>physical</strong> (separate switches/cabling) or <strong>logical</strong> (VLANs, subnets, VRFs, firewall zones, cloud VPCs/subnets, Kubernetes namespaces with network policy).</p>
+<h3>Why segment</h3>
+<ul>
+<li><strong>Performance:</strong> heavy transfers (backups, storage, video) get their own network and don't compete with other traffic; broadcast domains stay small.</li>
+<li><strong>Security:</strong> limit which devices can communicate, contain a breach (blast radius), and stop lateral movement. Traffic between segments must pass through a router/firewall where rules are enforced.</li>
+<li><strong>Compliance:</strong> standards such as <strong>PCI DSS</strong> require/encourage isolating the cardholder data environment; HIPAA, NERC CIP and others have similar needs.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 780 330" role="img" aria-label="Segmented network with firewall separating corporate, guest, IoT, OT and DMZ zones">
+<rect class="boxg" x="320" y="10" width="140" height="40" rx="4"/><text x="390" y="35" text-anchor="middle" class="t-b">Internet</text>
+<rect class="boxr" x="300" y="95" width="180" height="50" rx="4"/><text x="390" y="116" text-anchor="middle" class="t-b">Firewall / router</text><text x="390" y="132" text-anchor="middle" class="t-s">rules between zones</text>
+<rect class="box" x="10" y="215" width="140" height="90" rx="4"/><text x="80" y="238" text-anchor="middle" class="t-b">Corporate LAN</text><text x="80" y="256" text-anchor="middle" class="t-s">VLAN 10</text><text x="80" y="272" text-anchor="middle" class="t-s">staff PCs, servers</text>
+<rect class="box" x="165" y="215" width="140" height="90" rx="4"/><text x="235" y="238" text-anchor="middle" class="t-b">Guest Wi-Fi</text><text x="235" y="256" text-anchor="middle" class="t-s">VLAN 30</text><text x="235" y="272" text-anchor="middle" class="t-s">Internet only</text>
+<rect class="box" x="320" y="215" width="140" height="90" rx="4"/><text x="390" y="238" text-anchor="middle" class="t-b">IoT</text><text x="390" y="256" text-anchor="middle" class="t-s">VLAN 40</text><text x="390" y="272" text-anchor="middle" class="t-s">cameras, sensors</text>
+<rect class="boxw" x="475" y="215" width="140" height="90" rx="4"/><text x="545" y="238" text-anchor="middle" class="t-b">OT / ICS / SCADA</text><text x="545" y="256" text-anchor="middle" class="t-s">isolated, jump host</text><text x="545" y="272" text-anchor="middle" class="t-s">only</text>
+<rect class="boxa" x="630" y="215" width="140" height="90" rx="4"/><text x="700" y="238" text-anchor="middle" class="t-b">DMZ</text><text x="700" y="256" text-anchor="middle" class="t-s">public web servers</text>
+<path class="ln" d="M390 50 L390 95"/><path class="lna" d="M340 145 L80 215 M360 145 L235 215 M390 145 L390 215 M420 145 L545 215 M440 145 L700 215"/>
+</svg>
+<figcaption>Every zone talks to the others only through the firewall, which enforces what is permitted.</figcaption>
+</figure>
+
+<h3>Segment types and special cases</h3>
+<table>
+<tr><th>Environment</th><th>Why it needs segmentation</th></tr>
+<tr><td><strong>IoT</strong> (sensors, HVAC, lighting, smart doorbells, cameras, wearables)</td><td>Clever but often poorly secured (default passwords, no updates). Place on their own network away from business data; allow only the outbound access they need</td></tr>
+<tr><td><strong>IIoT</strong> (industrial IoT — machine-to-machine in factories, oil &amp; gas, hospitals)</td><td>Stakes are higher: a whole production line or medical device chain depends on communication. Isolate so outside devices cannot disrupt it</td></tr>
+<tr><td><strong>SCADA / ICS</strong> (supervisory control and data acquisition / industrial control systems)</td><td>Large, real-time control of plants, power generation, water. Completely separate from the corporate network, reachable only by authorised people from authorised locations (jump host, strict firewall)</td></tr>
+<tr><td><strong>OT</strong> (operational technology — power grid, traffic control, manufacturing)</td><td>Availability is paramount; failures cause wide physical effects (traffic lights down, plant shutdown, grid issues). Segment from IT; patching is slow and cautious</td></tr>
+<tr><td><strong>Guest network</strong></td><td>A separate Wi-Fi SSID/VLAN with Internet access only and no route to internal services; protected by passphrase or captive-portal login</td></tr>
+<tr><td><strong>BYOD</strong> (bring your own device)</td><td>Personal phones segmented from the corporate network, often with a managed work container (MDM/MAM) so company data can be removed on departure without touching personal data</td></tr>
+<tr><td><strong>DMZ / screened subnet</strong></td><td>Public-facing servers placed between the Internet and the internal network so that a compromised server cannot reach the inside directly</td></tr>
+</table>
+<p>Methods and enforcement: VLANs and ACLs (see <a href="29-vlans-trunking.html">VLANs and Trunking</a>), firewall zones, private VLANs, VRFs, NAC (802.1X) placing devices in the right VLAN dynamically, and <strong>microsegmentation</strong> (per-workload rules — see <a href="26-zero-trust.html">Zero Trust</a>).</p>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li><strong>Cloud segmentation:</strong> separate VPCs/accounts/subscriptions per environment (prod/stage/dev); public vs private subnets; security groups per tier (web → app → DB); transit gateway route tables to isolate networks. See <a href="38-cloud-network-security.html">Security Groups, NACLs and Cloud Firewalls</a>.</li>
+<li><strong>Kubernetes:</strong> namespaces plus <code>NetworkPolicy</code> (default-deny, then allow), service mesh authorisation policies for microsegmentation between pods.</li>
+<li><strong>Honeypots in the cloud:</strong> canary tokens, decoy S3 buckets or IAM keys with alarms; GuardDuty and similar services detect scanning activity. Run honeypots in an isolated account/VPC.</li>
+<li><strong>Vulnerability management in CI/CD:</strong> scan container images (Trivy, Grype), dependencies (Dependabot, <code>npm audit</code>), IaC (Checkov, tfsec) and running hosts; track CVEs, fix by priority; patch via rebuilt images rather than in place.</li>
+<li><strong>CIA in practice:</strong> confidentiality = encryption and IAM; integrity = signed images/artifacts, checksums, immutable logs; availability = multi-AZ, autoscaling, backups, DDoS protection (Shield, Cloudflare).</li>
+<li><strong>Compliance:</strong> PCI-DSS scoping is largely done by segmentation; show auditors the flow diagrams and rules.</li>
+</ul></div>
+
+<h2 id="s5">Quick revision summary</h2>
+<ul>
+<li>Honeypot = decoy system to observe attackers; honeynet = whole decoy network.</li>
+<li>Vulnerability = weakness; exploit = way of using it; threat = what could cause harm; risk = likelihood × impact.</li>
+<li>CIA triad: Confidentiality (encrypt, restrict), Integrity (hash, signatures), Availability (redundancy, uptime).</li>
+<li>Segmentation limits communication for performance, security and compliance (e.g. PCI DSS). Use VLANs, firewalls, subnets.</li>
+<li>Isolate IoT, IIoT, SCADA/ICS and OT; provide guest networks; segment BYOD from corporate data.</li>
+</ul>
+
+<h2 id="s6">Important terminology</h2>
+<dl class="terms">
+<dt>Honeypot / honeynet</dt><dd>Decoy system / decoy network.</dd>
+<dt>Risk</dt><dd>Likelihood and impact of harm.</dd>
+<dt>Vulnerability</dt><dd>Weakness that can be exploited.</dd>
+<dt>Exploit</dt><dd>Technique that takes advantage of a vulnerability.</dd>
+<dt>Threat agent</dt><dd>Entity or event that can cause harm.</dd>
+<dt>CVE / CVSS</dt><dd>Public vulnerability ID / severity score.</dd>
+<dt>CIA triad</dt><dd>Confidentiality, integrity, availability.</dd>
+<dt>Segmentation</dt><dd>Splitting a network into isolated zones.</dd>
+<dt>IoT / IIoT</dt><dd>Internet of Things / Industrial IoT.</dd>
+<dt>SCADA / ICS / OT</dt><dd>Industrial control and operational technology.</dd>
+<dt>BYOD</dt><dd>Bring your own device.</dd>
+<dt>DMZ</dt><dd>Demilitarised zone / screened subnet.</dd>
+</dl>
+
+<h2 id="s7">References and further reading</h2>
+<ul class="refs">
+<li>NIST — <a href="https://csrc.nist.gov/glossary">Computer Security Resource Center glossary</a>; NIST SP 800-30 (risk assessment), SP 800-82 (ICS security).</li>
+<li>CVE — <a href="https://www.cve.org/">cve.org</a>; FIRST — <a href="https://www.first.org/cvss/">CVSS</a></li>
+<li>PCI Security Standards Council — <a href="https://www.pcisecuritystandards.org/">PCI DSS</a></li>
+<li>Project Honey Pot — <a href="https://www.projecthoneypot.org/">projecthoneypot.org</a>; T-Pot, Cowrie (open-source honeypots)</li>
+<li>Kubernetes — <a href="https://kubernetes.io/docs/concepts/services-networking/network-policies/">Network Policies</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Videos 40 and 41 — Security Technologies; Segmentation Enforcement.</li>
+</ul>
+
+<div class="pager"><a href="35-authentication.html"><small>← Previous topic</small>Authentication</a><a class="next" href="37-device-security-rules.html"><small>Next topic →</small>Device Security and Security Rules</a></div>
+</main></body></html>

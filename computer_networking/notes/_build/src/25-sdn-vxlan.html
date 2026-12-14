@@ -1,0 +1,147 @@
+<p>Cloud computing virtualised servers; <strong>Software Defined Networking (SDN)</strong> and <strong>VXLAN</strong> virtualise the <em>network</em>. SDN separates a device's "brain" from its "muscle" so networks can be programmed centrally. VXLAN lets virtual networks stretch across data centres over ordinary IP. Together they explain how cloud providers can give every customer private networks (VPCs) on shared hardware.</p>
+
+<h2>The three planes of a network device</h2>
+<p>Every switch, router or firewall does three kinds of work, called <strong>planes</strong>:</p>
+<table>
+<tr><th>Plane</th><th>Also called</th><th>Job</th><th>Examples</th></tr>
+<tr><td><strong>Data plane</strong></td><td>Infrastructure layer / forwarding plane</td><td>The heavy lifting: moves packets from one interface to another — forwarding, trunking, encryption, NAT</td><td>Switching frames in hardware, routing packets, applying firewall allow/deny</td></tr>
+<tr><td><strong>Control plane</strong></td><td>Control layer</td><td>The logic and tables that tell the data plane where to send things</td><td>Routing table, MAC/switching table, NAT table, spanning tree, OSPF/BGP processes</td></tr>
+<tr><td><strong>Management plane</strong></td><td>Application layer / management layer</td><td>How administrators configure and monitor the device</td><td>SSH, web GUI, SNMP, REST API, NETCONF</td></tr>
+</table>
+<figure>
+<svg viewBox="0 0 780 330" role="img" aria-label="Traditional device versus software defined networking with a central controller">
+<text class="t-b" x="10" y="20">Traditional: each device has all three planes</text>
+<rect class="box" x="10" y="35" width="230" height="140" rx="5"/>
+<rect class="boxw" x="25" y="48" width="200" height="30" rx="3"/><text x="125" y="68" text-anchor="middle" class="t-s">Management plane</text>
+<rect class="boxa" x="25" y="88" width="200" height="30" rx="3"/><text x="125" y="108" text-anchor="middle" class="t-s">Control plane (tables)</text>
+<rect class="boxg" x="25" y="128" width="200" height="30" rx="3"/><text x="125" y="148" text-anchor="middle" class="t-s">Data plane (ports)</text>
+<text class="t-b" x="300" y="20">SDN: control/management centralised</text>
+<rect class="boxw" x="400" y="35" width="250" height="60" rx="5"/><text x="525" y="60" text-anchor="middle" class="t-b">SDN controller</text><text x="525" y="78" text-anchor="middle" class="t-s">control + management plane, central policy, API</text>
+<rect class="boxg" x="300" y="170" width="120" height="50" rx="4"/><text x="360" y="200" text-anchor="middle" class="t-s">Switch (data plane)</text>
+<rect class="boxg" x="470" y="170" width="120" height="50" rx="4"/><text x="530" y="200" text-anchor="middle" class="t-s">Router (data plane)</text>
+<rect class="boxg" x="640" y="170" width="120" height="50" rx="4"/><text x="700" y="200" text-anchor="middle" class="t-s">Firewall (data plane)</text>
+<path class="lna dash" d="M470 95 L360 170 M525 95 L530 170 M580 95 L700 170"/>
+<text x="300" y="150" class="t-a" style="font-size:11px">southbound (OpenFlow, NETCONF, gNMI, vendor APIs)</text>
+<text x="400" y="25" class="t-s" style="font-size:11px"></text>
+<rect class="box" x="400" y="260" width="250" height="40" rx="4"/><text x="525" y="285" text-anchor="middle" class="t-s">Applications / admins / Terraform (northbound REST API)</text>
+<path class="lng" d="M525 260 L525 95"/>
+</svg>
+<figcaption>In SDN the intelligence moves to a central, programmable controller; devices (physical or virtual) mostly forward.</figcaption>
+</figure>
+
+<h3>Why SDN?</h3>
+<p>If each plane can be virtualised in software, a "switch", "router" or "firewall" can be deployed anywhere in a virtual environment in seconds, and the whole network can be configured through one central interface or API. Benefits: automation, consistent policy, faster changes, programmability, and visibility.</p>
+<ul>
+<li><strong>Southbound API</strong> — controller ↔ network devices (OpenFlow, NETCONF/YANG, P4Runtime, vendor protocols).</li>
+<li><strong>Northbound API</strong> — controller ↔ applications and automation tools (REST/JSON).</li>
+</ul>
+<p>Example: converting a physical firewall into software — its ports are the data plane, its rule/route/NAT tables are the control plane, and its CLI/web UI is the management plane. A virtual firewall keeps the same functions as a virtual appliance (Network Function Virtualization, see <a href="05-cloud-concepts.html">Cloud Concepts</a>).</p>
+
+<h2>SD-WAN</h2>
+<h3>Why it exists</h3>
+<p>Classic WANs assumed everything lived in one central data centre: each branch had a permanent link to HQ. Now email, databases and apps are in SaaS and multiple clouds, and their location can change. Backhauling all branch traffic to HQ, then out to the cloud, is slow and costly.</p>
+<figure>
+<svg viewBox="0 0 780 290" role="img" aria-label="SD-WAN: branch routes applications directly to the cloud or data centre">
+<rect class="boxa" x="10" y="100" width="150" height="70" rx="4"/><text x="85" y="128" text-anchor="middle" class="t-b">Branch SD-WAN edge</text><text x="85" y="146" text-anchor="middle" class="t-s">app-aware routing</text>
+<rect class="boxw" x="320" y="20" width="160" height="60" rx="4"/><text x="400" y="48" text-anchor="middle" class="t-b">Central controller</text><text x="400" y="64" text-anchor="middle" class="t-s">policy, zero-touch</text>
+<rect class="boxg" x="620" y="30" width="150" height="50" rx="4"/><text x="695" y="60" text-anchor="middle" class="t-b">Corporate data centre</text>
+<rect class="boxg" x="620" y="110" width="150" height="50" rx="4"/><text x="695" y="140" text-anchor="middle" class="t-b">SaaS (email)</text>
+<rect class="boxg" x="620" y="190" width="150" height="50" rx="4"/><text x="695" y="220" text-anchor="middle" class="t-b">IaaS / database cloud</text>
+<path class="lna" d="M160 120 L620 55"/><text x="330" y="105" class="t-s" style="font-size:11px">private app → data centre (MPLS/broadband)</text>
+<path class="lng" d="M160 135 L620 135"/><text x="330" y="128" class="t-s" style="font-size:11px">email → nearest SaaS (direct)</text>
+<path class="lnw" d="M160 150 L620 215"/><text x="330" y="190" class="t-s" style="font-size:11px">database → cloud (5G / DSL / fibre)</text>
+<path class="ln dash" d="M400 80 L100 100"/>
+<text x="10" y="270" class="t-s">The controller pushes policy to every edge router; edges identify applications and pick the best path/transport.</text>
+</svg>
+<figcaption>SD-WAN sends each application to the best destination over the best link.</figcaption>
+</figure>
+<table>
+<tr><th>SD-WAN feature</th><th>Meaning</th></tr>
+<tr><td>Application aware</td><td>Recognises the application (email, voice, database) and routes it to the right place, e.g. the nearest cloud endpoint</td></tr>
+<tr><td>Zero-touch provisioning (ZTP)</td><td>New or changed routers configure themselves automatically as services move; no manual login</td></tr>
+<tr><td>Transport agnostic</td><td>Works over fibre, MPLS, DSL, cable, 4G/5G, satellite; can use several at once</td></tr>
+<tr><td>Centralised policy management</td><td>Define policy once on a central console; it is pushed to all SD-WAN routers</td></tr>
+<tr><td>Direct cloud access</td><td>Branch reaches cloud services directly instead of through HQ</td></tr>
+</table>
+
+<h2>VXLAN — Virtual Extensible LAN</h2>
+<h3>The problem</h3>
+<p>Organisations spread applications and VMs across many data centres. Providers host thousands of customers in the same buildings. VMs often need to behave as if they share one Layer 2 network, while data centres have different IP schemes and different underlying links. Traditional <strong>VLANs</strong> cannot do this: a VLAN ID is 12 bits, so only about <strong>4,094</strong> VLANs exist, and VLANs are Layer 2 only (not routable between sites).</p>
+<h3>The solution</h3>
+<p><strong>VXLAN</strong> creates virtual Layer 2 networks <em>on top of</em> a routed Layer 3 network by <strong>tunnelling Ethernet frames inside UDP packets</strong>. Each virtual network has a 24-bit <strong>VNI</strong> (VXLAN Network Identifier), giving about <strong>16 million</strong> segments. Because the outer packets are ordinary IP/UDP, VXLAN can cross any IP network, even the Internet.</p>
+<table>
+<tr><th></th><th>VLAN</th><th>VXLAN</th></tr>
+<tr><td>Identifier size</td><td>12 bits (VLAN ID), ≈ 4,094 usable</td><td>24 bits (VNI), ≈ 16 million</td></tr>
+<tr><td>Layer</td><td>Layer 2 only</td><td>Layer 2 overlay carried over Layer 3 (UDP)</td></tr>
+<tr><td>Reach</td><td>Within a switched domain</td><td>Across data centres and routed networks</td></tr>
+<tr><td>Spanning tree needed?</td><td>Yes (loop prevention)</td><td>No — underlay is routed (ECMP)</td></tr>
+</table>
+<h3>How it works</h3>
+<ul>
+<li>A <strong>VTEP</strong> (VXLAN Tunnel Endpoint) sits at the edge — in a hypervisor's virtual switch or a top-of-rack switch. It has an IP address on the underlay network.</li>
+<li>VMs A1, B1, C1 in data centre 1 and A2, B2, C2 in data centre 2 are mapped to VNI 2000, 3000 and 4000 respectively. VTEP 1.1.1.1 and VTEP 2.2.2.2 build a tunnel across the IP network.</li>
+<li>When A1 sends a frame to A2, the local VTEP <strong>encapsulates</strong> the entire original Ethernet frame: original frame → VXLAN header (with the VNI) → UDP header (destination port <strong>4789</strong>) → outer IP header (VTEP to VTEP) → outer Ethernet header. The remote VTEP <strong>decapsulates</strong> it and delivers the original frame. A1 and A2 believe they are on the same LAN.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 780 360" role="img" aria-label="VXLAN: two data centres with VTEPs and the encapsulated packet layout">
+<rect class="boxa" x="10" y="10" width="300" height="170" rx="5" style="fill:none"/><text x="20" y="30" class="t-a">Data centre 1</text>
+<rect class="box" x="25" y="45" width="60" height="30" rx="3"/><text x="55" y="65" text-anchor="middle" class="t-s">A1 (2000)</text>
+<rect class="box" x="25" y="85" width="60" height="30" rx="3"/><text x="55" y="105" text-anchor="middle" class="t-s">B1 (3000)</text>
+<rect class="box" x="25" y="125" width="60" height="30" rx="3"/><text x="55" y="145" text-anchor="middle" class="t-s">C1 (4000)</text>
+<rect class="boxw" x="140" y="75" width="150" height="60" rx="4"/><text x="215" y="100" text-anchor="middle" class="t-b">VTEP 1.1.1.1</text><text x="215" y="118" text-anchor="middle" class="t-s">VNI 2000 / 3000 / 4000</text>
+<rect class="boxa" x="470" y="10" width="300" height="170" rx="5" style="fill:none"/><text x="480" y="30" class="t-a">Data centre 2</text>
+<rect class="boxw" x="490" y="75" width="150" height="60" rx="4"/><text x="565" y="100" text-anchor="middle" class="t-b">VTEP 2.2.2.2</text><text x="565" y="118" text-anchor="middle" class="t-s">VNI 2000 / 3000 / 4000</text>
+<rect class="box" x="690" y="45" width="60" height="30" rx="3"/><text x="720" y="65" text-anchor="middle" class="t-s">A2 (2000)</text>
+<rect class="box" x="690" y="85" width="60" height="30" rx="3"/><text x="720" y="105" text-anchor="middle" class="t-s">B2 (3000)</text>
+<rect class="box" x="690" y="125" width="60" height="30" rx="3"/><text x="720" y="145" text-anchor="middle" class="t-s">C2 (4000)</text>
+<path class="ln" d="M85 60 L140 90 M85 100 L140 105 M85 140 L140 125 M640 105 L690 60 M640 105 L690 100 M640 105 L690 140"/>
+<rect class="boxg" x="290" y="100" width="200" height="30" rx="15"/><text x="390" y="120" text-anchor="middle" class="t-s">IP network (Layer 3 underlay)</text>
+<path class="lnw" d="M290 90 L490 90" style="stroke-width:4"/><text x="390" y="82" text-anchor="middle" class="t-w" style="font-size:11px">VXLAN tunnel</text>
+<text x="10" y="215" class="t-b">VXLAN packet on the underlay (adds ≈ 50 bytes)</text>
+<rect class="boxg" x="10" y="230" width="110" height="46"/><text x="65" y="258" text-anchor="middle" class="t-s">Outer Ethernet</text>
+<rect class="boxg" x="120" y="230" width="100" height="46"/><text x="170" y="258" text-anchor="middle" class="t-s">Outer IP</text><text x="170" y="270" text-anchor="middle" class="t-s" style="font-size:9px">1.1.1.1 → 2.2.2.2</text>
+<rect class="boxg" x="220" y="230" width="100" height="46"/><text x="270" y="253" text-anchor="middle" class="t-s">Outer UDP</text><text x="270" y="268" text-anchor="middle" class="t-s" style="font-size:9px">dst port 4789</text>
+<rect class="boxw" x="320" y="230" width="100" height="46"/><text x="370" y="253" text-anchor="middle" class="t-s">VXLAN hdr</text><text x="370" y="268" text-anchor="middle" class="t-s" style="font-size:9px">VNI (24 bits)</text>
+<rect class="boxa" x="420" y="230" width="340" height="46"/><text x="590" y="253" text-anchor="middle" class="t-b">Original Ethernet frame (inner)</text><text x="590" y="268" text-anchor="middle" class="t-s" style="font-size:10px">inner Ethernet + IP + payload from VM A1</text>
+<text x="10" y="320" class="t-s">Overhead: outer Ethernet 14 + IP 20 + UDP 8 + VXLAN 8 = 50 bytes → underlay MTU must be ≥ 1550 (or lower the VM MTU).</text>
+</svg>
+<figcaption>VTEPs tunnel each VNI across a routed network; the packet layout shows the encapsulation.</figcaption>
+</figure>
+<p>Control of "which VTEP holds which MAC address" is learned by flooding or, in modern fabrics, distributed by <strong>BGP EVPN</strong>.</p>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>Cloud VPCs are SDN: when you add a route table entry or security group rule through the console, CLI or Terraform, a control plane programs the hypervisors' virtual switches (data plane). AWS, for example, uses its own encapsulation (Hyperplane/Nitro) comparable to overlays; Azure VNets use VXLAN-like encapsulation.</li>
+<li><strong>Kubernetes</strong> pod networks use overlays: Flannel (VXLAN mode), Calico (IP-in-IP / VXLAN / BGP), Cilium (eBPF with VXLAN/Geneve). Each overlay lowers the MTU by about 50 bytes — a classic source of mysterious timeouts on large payloads (see <a href="07-tcp-udp.html">MTU and MSS</a>). Allow UDP 4789 (or 8472 for Flannel) between nodes.</li>
+<li>VMware NSX, Cisco ACI, and open-source OVN/Open vSwitch provide SDN in private data centres.</li>
+<li>SD-WAN products (Cisco, Fortinet, Palo Alto, Versa) and cloud WAN services (AWS Cloud WAN, Azure Virtual WAN) connect branches and clouds; they are configured centrally, often via API/Terraform.</li>
+<li>Because everything is programmable, networks can be managed as code: <a href="27-infrastructure-as-code.html">Infrastructure as Code</a>.</li>
+</ul></div>
+
+<h2>Quick revision summary</h2>
+<ul>
+<li>Three planes: data (forwarding), control (tables and logic), management (admin access). SDN centralises control/management and makes the network programmable.</li>
+<li>Southbound APIs talk to devices; northbound APIs talk to apps and automation.</li>
+<li>SD-WAN: application-aware, zero-touch provisioning, transport agnostic, central policy, direct cloud access.</li>
+<li>VXLAN: Layer 2 overlay over Layer 3 using UDP 4789; 24-bit VNI (~16 M networks) vs VLAN's ~4,094; endpoints are VTEPs; adds ~50 bytes of overhead.</li>
+</ul>
+
+<h2>Important terminology</h2>
+<dl class="terms">
+<dt>Overlay / underlay</dt><dd>Virtual network built on top of / the physical IP network beneath.</dd>
+<dt>VTEP</dt><dd>VXLAN Tunnel Endpoint that encapsulates and decapsulates frames.</dd>
+<dt>VNI</dt><dd>VXLAN Network Identifier (24 bits).</dd>
+<dt>DCI</dt><dd>Data Center Interconnect.</dd>
+<dt>ZTP</dt><dd>Zero-touch provisioning.</dd>
+<dt>NFV</dt><dd>Network Function Virtualization.</dd>
+<dt>Controller</dt><dd>Central software that programs the network.</dd>
+</dl>
+
+<h2>References and further reading</h2>
+<ul class="refs">
+<li>RFC 7348 — Virtual eXtensible Local Area Network (VXLAN). RFC 8365 — EVPN for network virtualisation overlays.</li>
+<li>Open Networking Foundation — <a href="https://opennetworking.org/sdn-resources/sdn-definition/">SDN definition</a></li>
+<li>Cisco — <a href="https://www.cisco.com/c/en/us/solutions/enterprise-networks/sd-wan/what-is-sd-wan.html">What is SD-WAN?</a></li>
+<li>Project Calico / Flannel documentation on VXLAN overlays; Kubernetes — <a href="https://kubernetes.io/docs/concepts/cluster-administration/networking/">Cluster Networking</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Videos 26 and 27 — Software Defined Networking; Virtual Extensible LAN.</li>
+</ul>

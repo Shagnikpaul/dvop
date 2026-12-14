@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIDR and VPC Subnet Design — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 13 of 39</span><span><a href="12-ipv4-subnetting.html">‹ Prev</a> &nbsp; <a href="14-ipv6.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 13 <span class="badge s">Supplementary</span></div>
+<h1>CIDR and VPC Subnet Design</h1>
+<div class="videos supp"><b>Supplementary topic</b> — not part of Professor Messer's playlist. Added because it is important for DevOps and cloud work.</div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">Design principles</a></li><li><a href="#s2">Cloud providers reserve addresses</a></li><li><a href="#s3">Worked design: a three-tier application in two AZs</a></li><li><a href="#s4">Connecting networks: avoid overlap</a></li><li><a href="#s5">Define it in code</a></li><li><a href="#s6">Quick revision summary</a></li><li><a href="#s7">Important terminology</a></li><li><a href="#s8">References and further reading</a></li></ol></nav>
+<p>The <a href="12-ipv4-subnetting.html">subnetting page</a> taught the arithmetic. This supplementary page applies it to the first real job of many cloud engineers: <strong>designing the IP layout of a VPC</strong> (Virtual Private Cloud, called a VNet in Azure). Good design is easy; fixing a bad one after production traffic has started is painful, because a subnet's CIDR cannot normally be resized.</p>
+
+<h2 id="s1">Design principles</h2>
+<ol>
+<li><strong>Use private ranges.</strong> Pick from 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16. 10.x gives the most room.</li>
+<li><strong>Never overlap.</strong> Every VPC, on-premises network, VPN partner and Kubernetes pod/service range that might ever connect must use different ranges. Overlap prevents peering and routing.</li>
+<li><strong>Plan for growth.</strong> VPC sizes are typically /16 (65,536 addresses) down to /24. Subnets are commonly /24 or larger; large container clusters may need /20 or bigger because every pod can consume an IP.</li>
+<li><strong>Use multiple availability zones (AZs).</strong> Put at least one subnet of each tier in each of two or three AZs. A subnet exists in exactly one AZ.</li>
+<li><strong>Separate tiers.</strong> Public subnets for load balancers/bastions/NAT gateways; private subnets for application servers; isolated (no route to the Internet) subnets for databases.</li>
+<li><strong>Leave unallocated space</strong> for new subnets, environments and services.</li>
+</ol>
+
+<h2 id="s2">Cloud providers reserve addresses</h2>
+<p>In a traditional network a /24 offers 254 hosts. In AWS the <strong>first four and the last address of every subnet are reserved</strong> (network address, VPC router, DNS, future use, broadcast), so a /24 gives <strong>251</strong> usable addresses. Azure and GCP reserve similar sets (Azure: five). The smallest AWS subnet is /28 (16 − 5 = 11 usable). Always check the provider's documentation when sizing.</p>
+<table>
+<tr><th>Subnet</th><th>Total</th><th>Traditional usable</th><th>AWS usable (−5)</th></tr>
+<tr><td>/28</td><td>16</td><td>14</td><td>11</td></tr>
+<tr><td>/27</td><td>32</td><td>30</td><td>27</td></tr>
+<tr><td>/26</td><td>64</td><td>62</td><td>59</td></tr>
+<tr><td>/24</td><td>256</td><td>254</td><td>251</td></tr>
+<tr><td>/20</td><td>4,096</td><td>4,094</td><td>4,091</td></tr>
+</table>
+
+<h2 id="s3">Worked design: a three-tier application in two AZs</h2>
+<p>Requirement: one VPC, two AZs, public / application / database tiers. Choose <code>10.0.0.0/16</code> for the VPC and give each subnet a /24, using the third octet as a label (1x = public, 2x = application, 3x = database):</p>
+<table>
+<tr><th>Tier</th><th>AZ-a subnet</th><th>AZ-b subnet</th><th>Route table</th></tr>
+<tr><td>Public (ALB, NAT gateway, bastion)</td><td>10.0.1.0/24</td><td>10.0.2.0/24</td><td>0.0.0.0/0 → Internet gateway</td></tr>
+<tr><td>Application (private)</td><td>10.0.11.0/24</td><td>10.0.12.0/24</td><td>0.0.0.0/0 → NAT gateway (in the same AZ)</td></tr>
+<tr><td>Database (isolated)</td><td>10.0.21.0/24</td><td>10.0.22.0/24</td><td>local only (no default route)</td></tr>
+</table>
+<figure>
+<svg viewBox="0 0 780 400" role="img" aria-label="VPC with public, application and database subnets across two AZs">
+<rect class="boxg" x="10" y="10" width="760" height="380" rx="6" style="fill:none"/><text x="22" y="30" class="t-g">VPC 10.0.0.0/16</text>
+<text x="30" y="58" class="t-b">AZ-a</text><text x="410" y="58" class="t-b">AZ-b</text>
+<rect class="boxa" x="30" y="70" width="340" height="80" rx="4" style="fill:none"/><text x="40" y="88" class="t-a" style="font-size:12px">Public 10.0.1.0/24</text>
+<rect class="box" x="45" y="100" width="130" height="36" rx="3"/><text x="110" y="123" text-anchor="middle" class="t-s">ALB node</text>
+<rect class="box" x="195" y="100" width="150" height="36" rx="3"/><text x="270" y="123" text-anchor="middle" class="t-s">NAT gateway</text>
+<rect class="boxa" x="410" y="70" width="340" height="80" rx="4" style="fill:none"/><text x="420" y="88" class="t-a" style="font-size:12px">Public 10.0.2.0/24</text>
+<rect class="box" x="425" y="100" width="130" height="36" rx="3"/><text x="490" y="123" text-anchor="middle" class="t-s">ALB node</text>
+<rect class="box" x="575" y="100" width="150" height="36" rx="3"/><text x="650" y="123" text-anchor="middle" class="t-s">NAT gateway</text>
+<rect class="boxw" x="30" y="175" width="340" height="80" rx="4" style="fill:none"/><text x="40" y="193" class="t-w" style="font-size:12px">Application (private) 10.0.11.0/24</text>
+<rect class="box" x="45" y="205" width="140" height="36" rx="3"/><text x="115" y="228" text-anchor="middle" class="t-s">App server</text>
+<rect class="box" x="205" y="205" width="140" height="36" rx="3"/><text x="275" y="228" text-anchor="middle" class="t-s">App server</text>
+<rect class="boxw" x="410" y="175" width="340" height="80" rx="4" style="fill:none"/><text x="420" y="193" class="t-w" style="font-size:12px">Application (private) 10.0.12.0/24</text>
+<rect class="box" x="425" y="205" width="140" height="36" rx="3"/><text x="495" y="228" text-anchor="middle" class="t-s">App server</text>
+<rect class="box" x="585" y="205" width="140" height="36" rx="3"/><text x="655" y="228" text-anchor="middle" class="t-s">App server</text>
+<rect class="boxr" x="30" y="285" width="340" height="80" rx="4" style="fill:none"/><text x="40" y="303" class="t-r" style="font-size:12px">Database (isolated) 10.0.21.0/24</text>
+<rect class="box" x="45" y="315" width="310" height="36" rx="3"/><text x="200" y="338" text-anchor="middle" class="t-s">Primary database</text>
+<rect class="boxr" x="410" y="285" width="340" height="80" rx="4" style="fill:none"/><text x="420" y="303" class="t-r" style="font-size:12px">Database (isolated) 10.0.22.0/24</text>
+<rect class="box" x="425" y="315" width="310" height="36" rx="3"/><text x="580" y="338" text-anchor="middle" class="t-s">Standby replica</text>
+<path class="ln dash" d="M200 351 L200 351"/>
+</svg>
+<figcaption>Three tiers across two availability zones; each tier has its own subnet and route table.</figcaption>
+</figure>
+
+<h3>Route tables explain "public" and "private"</h3>
+<pre><code><span class="c"># Public route table</span>
+10.0.0.0/16   local
+0.0.0.0/0     igw-xxxx          <span class="c"># Internet gateway → two-way Internet</span>
+
+<span class="c"># Application route table (one per AZ)</span>
+10.0.0.0/16   local
+0.0.0.0/0     nat-xxxx          <span class="c"># NAT gateway → outbound only</span>
+
+<span class="c"># Database route table</span>
+10.0.0.0/16   local             <span class="c"># no Internet at all</span></code></pre>
+<p>The route with the <strong>longest prefix match</strong> wins: a packet to <code>10.0.11.5</code> matches <code>10.0.0.0/16</code> (/16) and <code>0.0.0.0/0</code> (/0), so the /16 "local" route is used. Anything else falls to the default route.</p>
+
+<h2 id="s4">Connecting networks: avoid overlap</h2>
+<table>
+<tr><th>Network</th><th>Suggested CIDR</th></tr>
+<tr><td>On-premises data centre</td><td>10.0.0.0/16</td></tr>
+<tr><td>Prod VPC</td><td>10.10.0.0/16</td></tr>
+<tr><td>Staging VPC</td><td>10.20.0.0/16</td></tr>
+<tr><td>Dev VPC</td><td>10.30.0.0/16</td></tr>
+<tr><td>Kubernetes pod range (if separate)</td><td>10.100.0.0/14</td></tr>
+</table>
+<p>Keep a central <strong>IP address management (IPAM)</strong> record (a spreadsheet, a git-tracked file, or a cloud IPAM service). Clouds also support secondary CIDR blocks if a VPC runs out of space.</p>
+
+<h2 id="s5">Define it in code</h2>
+<pre><code><span class="c"># Terraform sketch</span>
+resource "aws_vpc" "main" {
+  cidr_block           = "10.0.0.0/16"
+  enable_dns_hostnames = true
+}
+
+resource "aws_subnet" "public_a" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = cidrsubnet(aws_vpc.main.cidr_block, 8, 1)   <span class="c"># 10.0.1.0/24</span>
+  availability_zone       = "us-east-1a"
+  map_public_ip_on_launch = true
+}</code></pre>
+<p><code>cidrsubnet("10.0.0.0/16", 8, 1)</code> adds 8 bits to the prefix (→ /24) and picks subnet number 1 (→ 10.0.1.0/24). This is exactly the "borrowed bits" calculation from the previous page.</p>
+
+<div class="callout warn"><span class="tag">Common mistakes</span>
+<ul>
+<li>Choosing a default range (e.g. 172.31.0.0/16 default VPC or 192.168.0.0/24) that later conflicts with a VPN partner or home/office network.</li>
+<li>Making subnets too small for EKS/Kubernetes pods or autoscaling groups.</li>
+<li>Placing a NAT gateway in only one AZ: if that AZ fails, every private subnet loses outbound access; costs also rise with cross-AZ traffic.</li>
+<li>Forgetting that "private" is just a route table: a missing/incorrect route or an attached public IP changes the exposure.</li>
+</ul></div>
+
+<h2 id="s6">Quick revision summary</h2>
+<ul>
+<li>Choose non-overlapping private CIDRs; /16 VPC and /24 subnets is a common starting point.</li>
+<li>Subnets are per-AZ; use at least two AZs and three tiers (public / app / data).</li>
+<li>Clouds reserve addresses per subnet (AWS: 5).</li>
+<li>Route table entries — Internet gateway, NAT gateway, local only — define what "public" and "private" mean.</li>
+<li>Longest prefix match decides which route is used.</li>
+<li>Write the design in infrastructure-as-code and track IP allocations centrally.</li>
+</ul>
+
+<h2 id="s7">Important terminology</h2>
+<dl class="terms">
+<dt>IPAM</dt><dd>IP address management: tracking who uses which ranges.</dd>
+<dt>Longest prefix match</dt><dd>The most specific matching route wins.</dd>
+<dt>Secondary CIDR</dt><dd>An extra address block added to an existing VPC.</dd>
+<dt>Local route</dt><dd>Automatic route allowing communication within the VPC.</dd>
+<dt>Availability zone</dt><dd>An isolated location inside a region; one subnet lives in exactly one.</dd>
+</dl>
+
+<h2 id="s8">References and further reading</h2>
+<ul class="refs">
+<li>AWS — <a href="https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html">Subnets for your VPC</a> and <a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-cidr-blocks.html">VPC CIDR blocks</a></li>
+<li>Microsoft Learn — <a href="https://learn.microsoft.com/azure/virtual-network/virtual-networks-faq">Azure Virtual Network FAQ</a></li>
+<li>Google Cloud — <a href="https://cloud.google.com/vpc/docs/subnets">VPC subnets</a></li>
+<li>HashiCorp Terraform — <a href="https://developer.hashicorp.com/terraform/language/functions/cidrsubnet">cidrsubnet function</a></li>
+</ul>
+
+<div class="pager"><a href="12-ipv4-subnetting.html"><small>← Previous topic</small>IPv4 Addressing, Subnet Masks and Subnet Calculations</a><a class="next" href="14-ipv6.html"><small>Next topic →</small>IPv6 Essentials</a></div>
+</main></body></html>

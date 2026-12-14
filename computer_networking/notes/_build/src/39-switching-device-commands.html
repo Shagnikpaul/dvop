@@ -1,0 +1,206 @@
+<p>The last page covers two practical topics: common <strong>switching problems</strong> (Video 44 — layer-2 loops, Spanning Tree, wrong VLANs, ACLs) and the <strong>basic device commands</strong> you use to investigate them (Video 45 — <code>show mac address-table</code>, <code>show ip route</code>, <code>show interface</code>, <code>show running-config</code>, <code>show arp</code>, <code>show vlan</code>, <code>show power inline</code>). Commands are shown in Cisco IOS style; other vendors are similar.</p>
+
+<h2>Switching loops and broadcast storms</h2>
+<p>An Ethernet frame has <strong>no hop count</strong>. IP has a TTL that kills a looping packet, but a frame circulating in a switched loop lives forever. Broadcasts, multicasts and unknown-unicast frames are flooded out every port, so a loop multiplies them until the switches' CPUs and links are saturated — a <strong>broadcast storm</strong> — and the network stops. MAC tables also flap as the same address appears on different ports.</p>
+<figure>
+<svg viewBox="0 0 780 240" role="img" aria-label="Two switches joined by two cables forming a loop; spanning tree blocks one port">
+<text x="10" y="20" class="t-b">Without STP: loop</text>
+<rect class="boxr" x="30" y="60" width="110" height="50" rx="4"/><text x="85" y="90" text-anchor="middle" class="t-b">Switch A</text>
+<rect class="boxr" x="250" y="60" width="110" height="50" rx="4"/><text x="305" y="90" text-anchor="middle" class="t-b">Switch B</text>
+<path class="lnw" d="M140 75 L250 75 M140 95 L250 95" style="stroke-width:3"/><text x="195" y="140" text-anchor="middle" class="t-w" style="font-size:11px">frames circle forever</text>
+<text x="420" y="20" class="t-b">With STP: one port blocked</text>
+<rect class="boxg" x="440" y="60" width="110" height="50" rx="4"/><text x="495" y="90" text-anchor="middle" class="t-b">Switch A (root)</text>
+<rect class="boxg" x="660" y="60" width="110" height="50" rx="4"/><text x="715" y="90" text-anchor="middle" class="t-b">Switch B</text>
+<path class="lng" d="M550 75 L660 75" style="stroke-width:3"/><path class="ln dash" d="M550 95 L660 95"/><text x="605" y="125" text-anchor="middle" class="t-w" style="font-size:11px">✕ blocked (standby)</text>
+<text x="10" y="200" class="t-s">Typical cause: a patch cable accidentally linking two wall ports or two switches. STP keeps the redundant link blocked until needed.</text>
+</svg>
+<figcaption>Spanning Tree Protocol removes the loop logically while keeping the spare link as a backup.</figcaption>
+</figure>
+
+<h2>Spanning Tree Protocol (STP)</h2>
+<h3>BPDUs</h3>
+<p>Switches exchange <strong>Bridge Protocol Data Units (BPDUs)</strong> as layer-2 multicasts (destination 01:80:C2:00:00:00). They carry configuration information and announce topology changes. Default timers: a <strong>hello every 2 seconds</strong>; the link or neighbour is considered lost after missing <strong>3 hellos</strong> (max-age 20 s in classic 802.1D), after which STP recalculates.</p>
+<h3>Root bridge election</h3>
+<ul>
+<li>When the network starts, all switches elect one <strong>root bridge</strong>. The winner has the <strong>lowest bridge ID</strong> = priority (0–61440, in steps of 4096, default 32768) + MAC address. Equal priorities are decided by the lowest MAC address.</li>
+<li>Set the priority deliberately (e.g. 4096 on the core switch) so a random old access switch doesn't become root.</li>
+<li>Every non-root switch chooses one <strong>root port</strong> (best path toward the root). On each segment one <strong>designated port</strong> forwards toward the segment; the rest are <strong>blocked/alternate</strong> ports that prevent loops.</li>
+</ul>
+<figure>
+<svg viewBox="0 0 780 280" role="img" aria-label="Spanning tree: root bridge, root ports, designated ports and a blocked port">
+<rect class="boxa" x="320" y="10" width="140" height="50" rx="4"/><text x="390" y="32" text-anchor="middle" class="t-b">Bridge 1 (ROOT)</text><text x="390" y="48" text-anchor="middle" class="t-s">all ports designated</text>
+<rect class="boxg" x="100" y="120" width="130" height="50" rx="4"/><text x="165" y="150" text-anchor="middle" class="t-b">Bridge 6</text>
+<rect class="boxg" x="540" y="120" width="130" height="50" rx="4"/><text x="605" y="150" text-anchor="middle" class="t-b">Bridge 5</text>
+<rect class="box" x="320" y="215" width="140" height="50" rx="4"/><text x="390" y="245" text-anchor="middle" class="t-b">Bridge 21</text>
+<path class="lng" d="M340 60 L200 120 M440 60 L580 120" style="stroke-width:3"/>
+<path class="lng" d="M200 170 L340 215" style="stroke-width:3"/>
+<path class="ln dash" d="M580 170 L440 215"/><text x="520" y="215" class="t-w" style="font-size:11px">✕ blocked port</text>
+<text x="215" y="100" class="t-g" style="font-size:10px">root port</text><text x="500" y="100" class="t-g" style="font-size:10px">root port</text>
+<text x="10" y="270" class="t-s">If the active path fails (3 missed BPDUs), the blocked port transitions to forwarding.</text>
+</svg>
+<figcaption>Redundant link stays blocked until the active path fails.</figcaption>
+</figure>
+<h3>Port states and versions</h3>
+<table>
+<tr><th>State (802.1D)</th><th>Forwards frames?</th><th>Learns MACs?</th><th>Purpose</th></tr>
+<tr><td>Disabled</td><td>No</td><td>No</td><td>Administratively down</td></tr>
+<tr><td>Blocking (discarding)</td><td>No</td><td>No</td><td>Loop prevention; still receives BPDUs</td></tr>
+<tr><td>Listening</td><td>No</td><td>No</td><td>Listens for BPDUs, decides roles</td></tr>
+<tr><td>Learning</td><td>No</td><td>Yes</td><td>Builds the MAC address table</td></tr>
+<tr><td>Forwarding</td><td>Yes</td><td>Yes</td><td>Normal operation</td></tr>
+</table>
+<p>Classic STP (802.1D) may take 30–50 seconds to converge. <strong>RSTP (802.1w)</strong> converges in about a second or less (states: discarding, learning, forwarding); <strong>MSTP (802.1s)</strong> and Cisco's <strong>PVST+/Rapid PVST+</strong> run per-VLAN trees. Protect the topology with <strong>PortFast</strong> (edge ports forward immediately), <strong>BPDU guard</strong> (shut an edge port if a BPDU arrives), <strong>root guard</strong> and <strong>loop guard</strong>.</p>
+<pre><code>show spanning-tree
+show spanning-tree vlan 10
+spanning-tree vlan 10 priority 4096           <span class="c">! make this switch the root for VLAN 10</span>
+interface Gi0/5
+ spanning-tree portfast
+ spanning-tree bpduguard enable</code></pre>
+
+<h2>Wrong VLAN assignment</h2>
+<p>A device that has an IP address but cannot reach others on the same expected network is often in the <strong>wrong VLAN</strong>. Each access port belongs to one VLAN ID (e.g. 254 or 100). Check which VLAN a port is in, and either reassign the port or move the cable to a port already in the correct VLAN. Common in networks with many VLANs. A related fault is a trunk that does not carry the VLAN (allowed list) or a native VLAN mismatch — see <a href="29-vlans-trunking.html">VLANs and Trunking</a>.</p>
+<pre><code>show vlan brief
+show interfaces Gi0/4 switchport
+interface Gi0/4
+ switchport mode access
+ switchport access vlan 254</code></pre>
+
+<h2>ACLs blocking traffic</h2>
+<p>Even when switching, VLANs and routing look right, packets may be dropped by an <strong>access control list</strong> on an interface somewhere along the path. Add ACL review to your normal troubleshooting, especially when <em>no</em> traffic crosses from one network to another.</p>
+<ul>
+<li>ACLs stop at the first match, so place granular rules at the top and frequently matched rules early for efficiency.</li>
+<li>Remember the <strong>implicit deny</strong>: applying an <em>empty</em> ACL to an interface can block everything, as the default is deny for anything not permitted.</li>
+<li>Before editing an ACL on a remote device, <strong>remove it from the interface first</strong> (or use a scheduled reload/commit-confirmed) so a mistake cannot lock you out of the same device.</li>
+</ul>
+<pre><code>show access-lists
+show ip interface Gi0/1 | include access list
+interface Gi0/1
+ no ip access-group WEB-IN in    <span class="c">! detach while editing</span></code></pre>
+
+<h2>Basic device commands</h2>
+<p>Command syntax differs a little between manufacturers, but the concepts and outputs are very close. Learn the technology and the commands follow.</p>
+<table>
+<tr><th>Purpose</th><th>Cisco IOS</th><th>Other examples</th></tr>
+<tr><td>MAC address table</td><td><code>show mac address-table</code></td><td>Arista <code>show mac address-table</code>; Juniper <code>show ethernet-switching table</code>; Linux bridge <code>bridge fdb show</code></td></tr>
+<tr><td>Routing table</td><td><code>show ip route</code></td><td>Juniper <code>show route</code>; Linux <code>ip route</code>; Windows <code>route print</code></td></tr>
+<tr><td>Interface status and counters</td><td><code>show interfaces</code>, <code>show ip interface brief</code></td><td>Juniper <code>show interfaces</code>; Linux <code>ip -s link</code></td></tr>
+<tr><td>Configuration</td><td><code>show running-config</code> (active), <code>show startup-config</code> (saved)</td><td>Juniper <code>show configuration</code></td></tr>
+<tr><td>ARP table</td><td><code>show ip arp</code> / <code>show arp</code></td><td>Linux <code>ip neigh</code>; Windows <code>arp -a</code></td></tr>
+<tr><td>VLANs</td><td><code>show vlan brief</code></td><td>Juniper <code>show vlans</code></td></tr>
+<tr><td>PoE power</td><td><code>show power inline</code></td><td>Vendor-specific</td></tr>
+</table>
+
+<h3>MAC address table</h3>
+<p>The switch learns the source MAC of each frame and the port it arrived on, then forwards unicast frames out the one matching port. If a destination is unknown, the frame is flooded. Use it to find where a device is plugged in, or to see if the table is full or flapping (a sign of a loop).</p>
+<pre><code>Switch# show mac address-table
+          Mac Address Table
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+  10    0050.7966.6801    DYNAMIC     Gi0/1
+  10    0050.7966.6802    DYNAMIC     Gi0/2
+  20    00aa.bbcc.0003    STATIC      Gi0/24</code></pre>
+
+<h3>Routing table</h3>
+<p>Find the route matching the destination (the <strong>longest prefix</strong> wins), note the next hop and exit interface, then repeat on each router along the path to trace the forwarding path. The legend lists codes: <code>C</code> connected, <code>L</code> local, <code>S</code> static, <code>R</code> RIP, <code>O</code> OSPF, <code>B</code> BGP, <code>D</code> EIGRP, <code>*</code> default route candidate.</p>
+<pre><code>Router# show ip route
+Codes: C - connected, S - static, R - RIP, O - OSPF, B - BGP
+Gateway of last resort is 20.20.0.2 to network 0.0.0.0
+R     1.0.0.0/8 [120/1] via 20.20.0.2, 00:00:12, Serial3/0
+C     20.20.0.0/24 is directly connected, Serial3/0
+C     192.168.10.0/24 is directly connected, FastEthernet0/0
+S*    0.0.0.0/0 [1/0] via 20.20.0.2</code></pre>
+<p>The bracketed pair is <code>[administrative distance/metric]</code>: lower AD is more trusted (connected 0, static 1, OSPF 110, RIP 120). See <a href="15-routing-basics.html">Routing Basics</a>.</p>
+
+<h3>Interface status</h3>
+<p>Shows up/down state, speed, duplex, MTU, encapsulation and error counters. Interpreting the first line:</p>
+<table>
+<tr><th>Status / line protocol</th><th>Meaning</th></tr>
+<tr><td>up / up</td><td>Working</td></tr>
+<tr><td>up / down</td><td>Layer-2 problem (encapsulation or keepalive mismatch, no peer)</td></tr>
+<tr><td>down / down</td><td>Physical problem (cable, no peer, port off)</td></tr>
+<tr><td>administratively down / down</td><td>Someone ran <code>shutdown</code></td></tr>
+<tr><td>err-disabled</td><td>Switch shut the port (port security, BPDU guard, loop)</td></tr>
+</table>
+<pre><code>FastEthernet0/0 is up, line protocol is up
+  Hardware is AmdFE, address is 0001.4313.5a01
+  MTU 1500 bytes, BW 100000 Kbit
+  Full-duplex, 100Mb/s, media type is RJ45
+  5 minute input rate 2000 bits/sec, 3 packets/sec
+  0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+  0 output errors, 0 collisions, 0 interface resets</code></pre>
+<p>Watch for rising <strong>CRC errors</strong>, <strong>runts/giants</strong>, <strong>drops</strong>, <strong>collisions</strong> or <strong>duplex mismatches</strong>. See <a href="21-troubleshooting.html">Network Troubleshooting</a> for cabling and interface problems.</p>
+
+<h3>Configuration and ARP</h3>
+<pre><code>Router# show running-config           <span class="c">! currently active (in RAM)</span>
+Router# show startup-config           <span class="c">! saved (NVRAM)</span>
+Router# copy running-config startup-config   <span class="c">! save changes</span>
+Router# show ip arp
+Protocol  Address       Age (min)  Hardware Addr   Type  Interface
+Internet  192.168.1.1   -          0001.4313.5a01  ARPA  FastEthernet0/0
+Internet  192.168.1.20  4          0050.7966.6801  ARPA  FastEthernet0/0</code></pre>
+<p>The ARP table links IP addresses to MAC addresses on directly connected networks; compare it with the MAC table to confirm a device is seen on the expected port. Back up configurations regularly (<a href="30-documentation-config.html">Documentation and Configuration Management</a>).</p>
+
+<h3>VLAN and PoE</h3>
+<pre><code>Switch# show vlan brief
+VLAN Name       Status    Ports
+1    default    active    Gi0/10, Gi0/11
+10   Staff      active    Gi0/1, Gi0/2
+100  Voice      active    Gi0/3
+254  Servers    active    Gi0/4
+Switch# show power inline
+Available:370.0(w)  Used:40.0(w)  Remaining:330.0(w)
+Interface Admin  Oper  Power(W)  Device
+Gi0/1     auto   on    15.4      IP Phone
+Gi0/2     auto   on    ...       Access Point</code></pre>
+<p>PoE budget: if the switch supports 370 W and 40 W is used, 330 W remain for additional phones, cameras and access points. Standards: 802.3af (15.4 W), 802.3at/PoE+ (30 W), 802.3bt (60–90 W).</p>
+
+<h2>Troubleshooting workflow with commands</h2>
+<ol>
+<li><code>show interface</code> — is it up, speed/duplex, errors?</li>
+<li><code>show vlan brief</code> / <code>show interfaces switchport</code> — right VLAN, trunk allowed list?</li>
+<li><code>show mac address-table</code> — is the device's MAC learned on the expected port?</li>
+<li><code>show arp</code> — does the IP resolve to the right MAC?</li>
+<li><code>show ip route</code> — is there a route to the destination, and a return route?</li>
+<li><code>show access-lists</code> — is something filtering?</li>
+<li><code>show spanning-tree</code> — blocked ports, topology changes, storms?</li>
+<li><code>show logging</code> — check recent events; <code>show power inline</code> for PoE devices.</li>
+</ol>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>You will rarely run STP in the cloud (the virtual fabric prevents layer-2 loops), but you will meet it in on-premises data centres, colos and hybrid networks. Cloud equivalents of the show commands are route tables, flow logs and API calls: <code>aws ec2 describe-route-tables</code>, <code>describe-network-interfaces</code>, Reachability Analyzer.</li>
+<li><strong>Linux equivalents</strong> on any server or container host: <code>ip link</code>, <code>ip -s link show eth0</code> (errors), <code>ip route</code>, <code>ip neigh</code>, <code>bridge fdb show</code>, <code>bridge vlan</code>, <code>ethtool eth0</code> (speed/duplex), <code>tcpdump</code>. See <a href="23-linux-network-troubleshooting.html">Linux Network Troubleshooting</a>.</li>
+<li><strong>Network automation:</strong> collect the same output at scale with Ansible (<code>cisco.ios.ios_command</code>), Netmiko, NAPALM or gNMI telemetry and parse with TextFSM/pyATS; save running configs to Git and diff them (<a href="30-documentation-config.html">configuration management</a>).</li>
+<li>Always make changes in a controlled way: <code>commit confirmed</code> (Junos) or <code>reload in 5</code> (IOS) provide a safety net if a bad ACL cuts off access.</li>
+<li>Kubernetes nodes and bridges (CNI) can also suffer loops or MTU mismatches; check <code>ip route</code>, <code>iptables -S</code>/<code>nft list ruleset</code>, and CNI logs.</li>
+</ul></div>
+
+<h2>Quick revision summary</h2>
+<ul>
+<li>Frames have no TTL, so layer-2 loops cause broadcast storms; STP blocks redundant paths to prevent them.</li>
+<li>BPDUs every 2 s; link considered down after 3 missed; root bridge = lowest bridge ID (priority 0–61440, then MAC); root ports, designated ports, blocked ports. States: blocking, listening, learning, forwarding, disabled. RSTP converges faster.</li>
+<li>No connectivity with a valid IP → check the access port's VLAN. Still dropped → check ACLs (first match wins, implicit deny, empty ACL denies all; remove ACL before editing remotely).</li>
+<li>Know the key show commands: MAC address table, route, interface, running-config, ARP, VLAN, power (PoE).</li>
+</ul>
+
+<h2>Important terminology</h2>
+<dl class="terms">
+<dt>Broadcast storm</dt><dd>Flood of looping broadcast/multicast frames.</dd>
+<dt>STP / RSTP</dt><dd>Spanning Tree Protocol / Rapid STP.</dd>
+<dt>BPDU</dt><dd>Bridge Protocol Data Unit.</dd>
+<dt>Root bridge</dt><dd>Switch with the lowest bridge ID.</dd>
+<dt>Root / designated / blocked port</dt><dd>STP port roles.</dd>
+<dt>Access port</dt><dd>Port carrying one VLAN for an end device.</dd>
+<dt>MAC address table</dt><dd>Switch table mapping MAC to port.</dd>
+<dt>CRC error</dt><dd>Frame failed its checksum.</dd>
+<dt>PoE</dt><dd>Power over Ethernet.</dd>
+<dt>Running / startup config</dt><dd>Active (RAM) / saved (NVRAM) configuration.</dd>
+</dl>
+
+<h2>References and further reading</h2>
+<ul class="refs">
+<li>IEEE 802.1D (STP), 802.1w (RSTP), 802.1Q (VLANs), 802.3af/at/bt (PoE).</li>
+<li>Cisco — <a href="https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/5234-5.html">Spanning Tree Protocol: how it works</a> (support documentation)</li>
+<li>Linux — <a href="https://man7.org/linux/man-pages/man8/ip.8.html">ip(8)</a>; <a href="https://man7.org/linux/man-pages/man8/bridge.8.html">bridge(8)</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Videos 44 and 45 — Switching Issues; Basic Network Device Commands.</li>
+</ul>

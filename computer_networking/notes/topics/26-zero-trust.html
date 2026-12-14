@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zero Trust — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 26 of 39</span><span><a href="25-sdn-vxlan.html">‹ Prev</a> &nbsp; <a href="27-infrastructure-as-code.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 26 <span class="badge o">Professor Messer</span></div>
+<h1>Zero Trust</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 28</b>: Zero Trust <span class="badge">Objective 1.8</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">Core principles</a></li><li><a href="#s2">Control plane and data plane in zero trust</a></li><li><a href="#s3">Authentication: adaptive identity</a></li><li><a href="#s4">Authorisation: least privilege</a></li><li><a href="#s5">Zero trust and the network</a></li><li><a href="#s6">SASE — Secure Access Service Edge</a></li><li><a href="#s7">Quick revision summary</a></li><li><a href="#s8">Important terminology</a></li><li><a href="#s9">References and further reading</a></li></ol></nav>
+<p>Traditional security was a castle-and-moat design: strong defences at the network edge, and generous trust for anyone inside. Once an attacker got in (a stolen laptop, a phishing click, an infected VPN client) they could often move freely. <strong>Zero Trust</strong> flips the assumption: <em>no user, device or application is trusted by default</em>, wherever it is located. Every request is verified, every time, with the least access needed.</p>
+
+<h2 id="s1">Core principles</h2>
+<ul>
+<li><strong>Never trust, always verify</strong> — being "inside the network" grants nothing.</li>
+<li><strong>Verify explicitly</strong> — use identity, device health, location, time, and behaviour for each decision.</li>
+<li><strong>Least privilege</strong> — only the rights required for the job, only when needed.</li>
+<li><strong>Assume breach</strong> — design so that a compromised account or host cannot reach everything (segmentation, encryption, monitoring).</li>
+</ul>
+<p>It is a holistic approach affecting users, devices and applications, implemented with authentication, encryption, additional firewalls, monitoring and other controls, rather than a single product.</p>
+
+<h2 id="s2">Control plane and data plane in zero trust</h2>
+<p>The architecture has two parts (the same words as in <a href="25-sdn-vxlan.html">SDN</a>, with a security meaning):</p>
+<figure>
+<svg viewBox="0 0 780 360" role="img" aria-label="Zero trust: subject requests via policy enforcement point; policy decision point consults policy engine and administrator, then grants access to the resource">
+<rect class="boxw" x="250" y="10" width="280" height="150" rx="5" style="fill:none"/><text x="260" y="30" class="t-w">Control plane (decides)</text>
+<rect class="boxw" x="270" y="45" width="240" height="46" rx="4"/><text x="390" y="64" text-anchor="middle" class="t-b">Policy Engine</text><text x="390" y="80" text-anchor="middle" class="t-s">evaluates identity, device, risk, rules</text>
+<rect class="boxw" x="270" y="100" width="240" height="46" rx="4"/><text x="390" y="119" text-anchor="middle" class="t-b">Policy Administrator</text><text x="390" y="135" text-anchor="middle" class="t-s">issues/revokes session tokens</text>
+<rect class="box" x="10" y="230" width="150" height="60" rx="4"/><text x="85" y="255" text-anchor="middle" class="t-b">Subject</text><text x="85" y="273" text-anchor="middle" class="t-s">user / device / app</text>
+<rect class="boxa" x="320" y="230" width="140" height="60" rx="4"/><text x="390" y="252" text-anchor="middle" class="t-b">Policy Enforcement</text><text x="390" y="268" text-anchor="middle" class="t-b">Point (PEP)</text>
+<rect class="boxg" x="630" y="230" width="140" height="60" rx="4"/><text x="700" y="255" text-anchor="middle" class="t-b">Resource</text><text x="700" y="273" text-anchor="middle" class="t-s">app / data / API</text>
+<path class="lna" d="M160 260 L320 260"/><text x="240" y="252" text-anchor="middle" class="t-a" style="font-size:11px">① request</text>
+<path class="lnw" d="M390 230 L390 146"/><text x="400" y="190" class="t-w" style="font-size:11px">② ask</text>
+<path class="lnw dash" d="M380 146 L380 230"/><text x="300" y="205" class="t-w" style="font-size:11px">③ allow / deny</text>
+<path class="lng" d="M460 260 L630 260"/><text x="545" y="252" text-anchor="middle" class="t-g" style="font-size:11px">④ secure channel (data plane)</text>
+<text x="10" y="335" class="t-s">Data plane = traffic between subject and resource through the PEP. Subjects can reach nothing until the control plane approves.</text>
+</svg>
+<figcaption>Zero-trust decision flow (NIST SP 800-207 model; PEP = Policy Enforcement Point, PDP = Policy Engine + Policy Administrator).</figcaption>
+</figure>
+<table>
+<tr><th>Component</th><th>Role</th></tr>
+<tr><td><strong>Subject / system</strong></td><td>The user, device or application requesting access</td></tr>
+<tr><td><strong>Policy Enforcement Point (PEP)</strong></td><td>The gatekeeper in the data plane (a gateway, proxy, agent or firewall) that allows or blocks the connection and can terminate it</td></tr>
+<tr><td><strong>Policy Engine</strong></td><td>Evaluates the request against policies and signals (identity, device posture, location, behaviour, threat intelligence) and decides allow/deny</td></tr>
+<tr><td><strong>Policy Administrator</strong></td><td>Communicates the decision: tells the PEP to open or close the path and generates session credentials</td></tr>
+<tr><td><strong>Policy Decision Point (PDP)</strong></td><td>Engine + administrator together</td></tr>
+</table>
+<p>Also useful: <strong>secured zones</strong> — implicit trust zones where the resource sits behind the PEP and nothing reaches it directly.</p>
+
+<h2 id="s3">Authentication: adaptive identity</h2>
+<p>Instead of one static password, the system considers <strong>context</strong> for each login. This is <strong>adaptive identity</strong> (policy-based authentication):</p>
+<table>
+<tr><th>Signal</th><th>Example question</th></tr>
+<tr><td>Who</td><td>Ten-year employee, or a vendor who started last month?</td></tr>
+<tr><td>Where</td><td>Inside the office / home country, or a different country?</td></tr>
+<tr><td>Network</td><td>Known corporate IP, or an unknown IP through a VPN?</td></tr>
+<tr><td>Device</td><td>Company-managed laptop with a valid certificate, patched, disk encrypted?</td></tr>
+<tr><td>When / behaviour</td><td>Normal working hours, or 3 a.m. and "impossible travel"?</td></tr>
+</table>
+<p>Outcomes vary with the risk score. Inside the building during work hours a password may be enough; from an unknown IP abroad the system requires <strong>additional factors</strong> (MFA), or <strong>denies</strong> the request even with the correct password.</p>
+
+<h2 id="s4">Authorisation: least privilege</h2>
+<p>After authentication proves who the user is, <strong>authorisation</strong> decides what they may do. The principle of <strong>least privilege</strong>: give only the rights the job needs.</p>
+<ul>
+<li>Help-desk staff may <em>read</em> the hardware database; the help-desk manager may <em>modify</em> it; everyone else gets no access.</li>
+<li>Rights can depend on <strong>location</strong> and on <strong>device</strong>: a managed laptop with a verified certificate gets more than an unknown personal device.</li>
+<li><strong>Do not hand out admin rights "just to be able to" reach some data.</strong> An administrator has full access to everything, so malware running as an administrator's account inherits that access.</li>
+<li>Use role-based access control (RBAC), attribute-based access control (ABAC), time-limited (just-in-time) elevation, and regular access reviews.</li>
+</ul>
+
+<h2 id="s5">Zero trust and the network</h2>
+<ul>
+<li><strong>Micro-segmentation</strong> — divide the network into small zones with a firewall policy between each, down to individual workloads, so a compromised server cannot reach its neighbours (see <a href="36-security-technologies.html">Segmentation Enforcement</a>).</li>
+<li><strong>Encrypt everything in transit</strong>, including internal east-west traffic (mutual TLS between services; see <a href="19-http-tls.html">TLS</a>).</li>
+<li><strong>Continuous monitoring and logging</strong> of access decisions and anomalies (<a href="31-snmp-monitoring.html">Logs and Monitoring</a>).</li>
+<li><strong>ZTNA</strong> (Zero Trust Network Access) gives access to <em>specific applications</em>, not to the whole network as a traditional VPN does.</li>
+</ul>
+
+<h2 id="s6">SASE — Secure Access Service Edge</h2>
+<p>Users now work from the office, from home or on the road; applications live in public clouds, SaaS, or the private data centre. <strong>SASE</strong> (pronounced "sassy") is a cloud-delivered service model that combines networking and security — you can think of it as a <strong>next-generation VPN</strong>. A SASE client is installed on every device and connects automatically to the nearest SASE point of presence in the cloud, close to where the application data lives, so users simply use their devices as normal while protection is applied.</p>
+<figure>
+<svg viewBox="0 0 780 290" role="img" aria-label="SASE connecting users to cloud, SaaS and internet through a cloud security edge">
+<rect class="boxg" x="250" y="10" width="280" height="50" rx="4"/><text x="390" y="40" text-anchor="middle" class="t-b">Public cloud · SaaS · Internet · data centre</text>
+<rect class="boxa" x="170" y="100" width="440" height="90" rx="5"/><text x="390" y="122" text-anchor="middle" class="t-b">SASE cloud edge</text><text x="390" y="142" text-anchor="middle" class="t-s">Network as a service: QoS, routing, SD-WAN</text><text x="390" y="160" text-anchor="middle" class="t-s">Security: ZTNA · firewall as a service · secure web gateway · DNS security · CASB</text>
+<rect class="box" x="10" y="230" width="150" height="46" rx="4"/><text x="85" y="258" text-anchor="middle" class="t-s">Corporate office</text>
+<rect class="box" x="315" y="230" width="150" height="46" rx="4"/><text x="390" y="258" text-anchor="middle" class="t-s">Home worker (client)</text>
+<rect class="box" x="620" y="230" width="150" height="46" rx="4"/><text x="695" y="258" text-anchor="middle" class="t-s">Mobile user (client)</text>
+<path class="lna" d="M85 230 L250 190 M390 230 L390 190 M695 230 L530 190 M390 100 L390 60"/>
+</svg>
+<figcaption>SASE moves security and networking into the cloud, enforced identically wherever the user is.</figcaption>
+</figure>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li><strong>Identity is the new perimeter.</strong> Use IAM roles (not long-lived keys), SSO with MFA, short-lived credentials, and conditional access policies (Entra ID Conditional Access, Google BeyondCorp / IAP, Cloudflare Access, AWS Verified Access).</li>
+<li><strong>Replace "SSH from anywhere" and broad VPN access</strong> with identity-aware access: AWS SSM Session Manager, bastion-less access via IAP, Teleport/Boundary. Every session is authenticated, authorised and logged.</li>
+<li><strong>Service-to-service zero trust:</strong> Kubernetes NetworkPolicies, service mesh mTLS (Istio, Linkerd), SPIFFE/SPIRE workload identities, and security groups that reference other security groups rather than wide CIDRs.</li>
+<li><strong>Least privilege in IaC and CI/CD:</strong> scoped IAM policies, no admin tokens in pipelines, OIDC federation for CI runners, secret managers.</li>
+<li><strong>Device posture:</strong> require managed, patched devices (MDM) and client certificates before granting access to production.</li>
+</ul></div>
+
+<h2 id="s7">Quick revision summary</h2>
+<ul>
+<li>Zero trust: every user, device and application is untrusted until verified; verification is continuous and context-based.</li>
+<li>Control plane (policy engine + policy administrator) decides; data plane (policy enforcement point) enforces; subject requests the resource.</li>
+<li>Adaptive identity uses who/where/network/device/time to choose password only, extra MFA, or deny.</li>
+<li>Least privilege; avoid admin rights; limit rights by role, location and device.</li>
+<li>SASE = cloud-delivered networking + security (ZTNA, FWaaS, DNS security), a "next-gen VPN" with a client on every device.</li>
+</ul>
+
+<h2 id="s8">Important terminology</h2>
+<dl class="terms">
+<dt>Zero Trust</dt><dd>Security model with no implicit trust based on network location.</dd>
+<dt>Adaptive identity</dt><dd>Authentication whose strictness depends on context and risk.</dd>
+<dt>PEP / PDP</dt><dd>Policy Enforcement Point / Policy Decision Point.</dd>
+<dt>Least privilege</dt><dd>Granting only the access needed.</dd>
+<dt>ZTNA</dt><dd>Zero Trust Network Access: per-application access.</dd>
+<dt>SASE</dt><dd>Secure Access Service Edge.</dd>
+<dt>Micro-segmentation</dt><dd>Fine-grained isolation of workloads.</dd>
+</dl>
+
+<h2 id="s9">References and further reading</h2>
+<ul class="refs">
+<li>NIST — <a href="https://csrc.nist.gov/pubs/sp/800/207/final">SP 800-207: Zero Trust Architecture</a></li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/security/glossary/what-is-zero-trust/">What is Zero Trust?</a> and <a href="https://www.cloudflare.com/learning/access-management/what-is-sase/">What is SASE?</a></li>
+<li>Microsoft Learn — <a href="https://learn.microsoft.com/security/zero-trust/zero-trust-overview">Zero Trust guidance</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 28 — Zero Trust.</li>
+</ul>
+
+<div class="pager"><a href="25-sdn-vxlan.html"><small>← Previous topic</small>Software Defined Networking and VXLAN</a><a class="next" href="27-infrastructure-as-code.html"><small>Next topic →</small>Infrastructure as Code</a></div>
+</main></body></html>

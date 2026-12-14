@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DHCP — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 17 of 39</span><span><a href="16-nat.html">‹ Prev</a> &nbsp; <a href="18-dns.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 17 <span class="badge o">Professor Messer</span></div>
+<h1>DHCP</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 17</b>: DHCP <span class="badge">Objective 3.4</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">History: BOOTP to DHCP</a></li><li><a href="#s2">What DHCP provides</a></li><li><a href="#s3">The DORA process</a></li><li><a href="#s4">Leases: renewal and release</a></li><li><a href="#s5">DHCP across routers: relay (DHCP helper)</a></li><li><a href="#s6">Commands and troubleshooting</a></li><li><a href="#s7">Quick revision summary</a></li><li><a href="#s8">Important terminology</a></li><li><a href="#s9">References and further reading</a></li></ol></nav>
+<p>Early networks required every device to be configured by hand: IP address, subnet mask, default gateway, DNS servers. That does not scale, and mistakes (duplicate addresses!) are easy. <strong>DHCP</strong> (Dynamic Host Configuration Protocol) automates it. When you connect to Wi-Fi and "it just works", DHCP is what gave your device its settings.</p>
+
+<h2 id="s1">History: BOOTP to DHCP</h2>
+<p>The first automation attempt was the <strong>Bootstrap Protocol (BOOTP)</strong>. It could not configure everything, and addresses were never reclaimed when a device left the network. <strong>DHCP</strong> is its enhanced successor: it hands out a <em>complete</em> configuration and uses <strong>leases</strong> so addresses return to the pool when no longer used.</p>
+
+<h2 id="s2">What DHCP provides</h2>
+<ul>
+<li>IP address and subnet mask</li>
+<li>Default gateway (router)</li>
+<li>DNS server addresses and domain/search suffix</li>
+<li>Lease time, and optional extras (NTP server, TFTP/boot server for phones and PXE, etc.)</li>
+</ul>
+<p>A DHCP server holds <strong>scopes</strong> (a pool of addresses for each subnet), <strong>exclusions</strong> (addresses never handed out, e.g. for routers and servers), and <strong>reservations</strong> (a specific address always given to a specific MAC address). Reservations give a device a "static" address that is still managed centrally.</p>
+
+<h2 id="s3">The DORA process</h2>
+<p>Four messages, remembered as <strong>D-O-R-A</strong>: <strong>D</strong>iscover, <strong>O</strong>ffer, <strong>R</strong>equest, <strong>A</strong>cknowledge. Everything uses UDP: the server listens on <strong>port 67</strong>, the client on <strong>port 68</strong>.</p>
+<figure>
+<svg viewBox="0 0 780 360" role="img" aria-label="DHCP DORA exchange between client and server">
+<rect class="boxa" x="20" y="10" width="170" height="40" rx="4"/><text x="105" y="35" text-anchor="middle" class="t-b">Client (Sam's laptop)</text>
+<rect class="boxg" x="580" y="10" width="180" height="40" rx="4"/><text x="670" y="35" text-anchor="middle" class="t-b">DHCP server 10.10.10.99</text>
+<path class="ln" d="M105 50 L105 340 M670 50 L670 340"/>
+<path class="lna" d="M105 90 L660 90"/><polygon points="670,90 656,83 656,97" fill="#6cb4ee"/>
+<text x="390" y="76" text-anchor="middle" class="t-a">1. DISCOVER (broadcast)  0.0.0.0:68 → 255.255.255.255:67</text><text x="390" y="108" text-anchor="middle" class="t-s">"Is there a DHCP server? I need an address."</text>
+<path class="lng" d="M670 150 L115 150"/><polygon points="105,150 119,143 119,157" fill="#8fd19e"/>
+<text x="390" y="136" text-anchor="middle" class="t-g">2. OFFER  10.10.10.99:67 → 255.255.255.255:68</text><text x="390" y="168" text-anchor="middle" class="t-s">"You can have 10.10.10.50 /24, gw .1, DNS …, lease 8h."</text>
+<path class="lna" d="M105 220 L660 220"/><polygon points="670,220 656,213 656,227" fill="#6cb4ee"/>
+<text x="390" y="206" text-anchor="middle" class="t-a">3. REQUEST (broadcast)  0.0.0.0:68 → 255.255.255.255:67</text><text x="390" y="238" text-anchor="middle" class="t-s">"I'll take the offer from 10.10.10.99 (tells other servers: no thanks)."</text>
+<path class="lng" d="M670 290 L115 290"/><polygon points="105,290 119,283 119,297" fill="#8fd19e"/>
+<text x="390" y="276" text-anchor="middle" class="t-g">4. ACK  10.10.10.99:67 → 255.255.255.255:68</text><text x="390" y="308" text-anchor="middle" class="t-s">"Confirmed. Configure your interface."</text>
+</svg>
+<figcaption>DORA. The client has no address yet (source 0.0.0.0), so the first messages are broadcasts. (Servers may also unicast the Offer/ACK to the client's MAC address; the video shows the broadcast form.)</figcaption>
+</figure>
+<ol>
+<li><strong>Discover:</strong> the new client broadcasts a request to find DHCP servers. Source IP 0.0.0.0 (it has none), destination 255.255.255.255, UDP 68 → 67.</li>
+<li><strong>Offer:</strong> a server proposes an address and settings. If several servers exist, the client may get several offers.</li>
+<li><strong>Request:</strong> the client chooses one offer and asks that server for it (still a broadcast, so the other servers know theirs was declined).</li>
+<li><strong>Acknowledgement:</strong> the server confirms and records the lease. The client now configures its interface.</li>
+</ol>
+<p>Before using the address, many clients also check (with ARP) that nobody else already has it.</p>
+
+<h2 id="s4">Leases: renewal and release</h2>
+<p>An address is <em>leased</em> for a limited time (for example 8 hours or 24 hours). The client tries to <strong>renew</strong> at 50% of the lease (T1) by unicasting to the same server, and rebinds with any server at 87.5% (T2). If the device leaves, the lease expires and the address returns to the pool. A client can also <strong>release</strong> its lease politely. Short leases suit busy guest Wi-Fi; long leases suit stable wired networks.</p>
+
+<h2 id="s5">DHCP across routers: relay (DHCP helper)</h2>
+<p><strong>The problem.</strong> DORA uses broadcasts, and broadcasts do not cross routers. In an enterprise you want one or two centralised DHCP servers serving many subnets, not a server on every subnet.</p>
+<p><strong>The solution.</strong> A router (or Layer 3 switch) on each client subnet is configured as a <strong>DHCP relay</strong> (also called <strong>DHCP helper</strong> / <code>ip helper-address</code>). It listens for the client's broadcast, converts it into a <strong>unicast</strong> sent to the real DHCP server, and also puts its own interface address in the <em>giaddr</em> ("gateway IP address") field. The server uses <code>giaddr</code> to know which subnet/scope the client is on, and sends the reply back to the relay, which re-broadcasts it onto the client's subnet.</p>
+<figure>
+<svg viewBox="0 0 780 250" role="img" aria-label="DHCP relay converting broadcasts to unicast">
+<rect class="box" x="10" y="90" width="120" height="50" rx="4"/><text x="70" y="112" text-anchor="middle" class="t-b">Jack's laptop</text><text x="70" y="128" text-anchor="middle" class="t-s">10.10.30.0/24</text>
+<rect class="boxa" x="260" y="80" width="160" height="70" rx="4"/><text x="340" y="104" text-anchor="middle" class="t-b">Router (relay)</text><text x="340" y="122" text-anchor="middle" class="t-s">10.10.30.1</text><text x="340" y="138" text-anchor="middle" class="t-s">helper → 10.10.10.99</text>
+<rect class="boxg" x="620" y="90" width="150" height="50" rx="4"/><text x="695" y="112" text-anchor="middle" class="t-b">DHCP server</text><text x="695" y="128" text-anchor="middle" class="t-s">10.10.10.99 (other subnet)</text>
+<path class="lna" d="M130 100 L260 100"/><text x="195" y="92" text-anchor="middle" class="t-a" style="font-size:11px">broadcast</text>
+<path class="lnw" d="M420 100 L620 100"/><text x="520" y="92" text-anchor="middle" class="t-w" style="font-size:11px">unicast, giaddr=10.10.30.1</text>
+<path class="lnw" d="M620 130 L420 130"/><text x="520" y="148" text-anchor="middle" class="t-w" style="font-size:11px">unicast reply to relay</text>
+<path class="lna" d="M260 130 L130 130"/><text x="195" y="148" text-anchor="middle" class="t-a" style="font-size:11px">broadcast reply</text>
+<text x="390" y="215" text-anchor="middle" class="t-s">Jack's subnet has no DHCP server; the relay makes a central server possible.</text>
+</svg>
+<figcaption>The relay turns a local broadcast into a routable unicast and back.</figcaption>
+</figure>
+
+<h2 id="s6">Commands and troubleshooting</h2>
+<pre><code><span class="c"># Windows</span>
+ipconfig /all          <span class="c"># shows DHCP server, lease obtained/expires</span>
+ipconfig /release
+ipconfig /renew
+
+<span class="c"># Linux</span>
+ip addr show
+sudo dhclient -r &amp;&amp; sudo dhclient -v eth0     <span class="c"># release / renew with verbose output</span>
+journalctl -u systemd-networkd | grep -i dhcp</code></pre>
+<table>
+<tr><th>Symptom</th><th>Likely cause</th></tr>
+<tr><td>Address 169.254.x.x (APIPA)</td><td>No DHCP server reachable — server down, cable/VLAN fault, missing relay, or scope exhausted</td></tr>
+<tr><td>Wrong subnet/gateway received</td><td>Rogue DHCP server (e.g. someone plugged in a home router) — enable <strong>DHCP snooping</strong> on switches</td></tr>
+<tr><td>Duplicate IP address conflicts</td><td>Static address inside the DHCP pool — use exclusions or reservations</td></tr>
+<tr><td>Clients on one VLAN get nothing</td><td>Missing <code>ip helper-address</code> on that VLAN's gateway interface</td></tr>
+<tr><td>Pool exhausted</td><td>Leases too long, pool too small; shorten leases or enlarge the scope</td></tr>
+</table>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>In a VPC you rarely run your own DHCP: the cloud provides it. Instances get their <strong>private IP, mask, gateway (the subnet's .1), and DNS resolver (VPC base + 2, e.g. 10.0.0.2)</strong> through a built-in DHCP service. In AWS you tune this with <strong>DHCP option sets</strong> (custom domain name, DNS servers, NTP servers).</li>
+<li>The IP is <em>reserved</em> by the cloud for the network interface, so the "lease" behaves like a static assignment for the instance's life. A private IP does not change on reboot.</li>
+<li>Linux images use cloud-init + DHCP at first boot; a broken DHCP client or blocked UDP 67/68 on a custom firewall inside the instance leaves it unreachable.</li>
+<li>On-premises or lab automation uses DHCP + PXE/TFTP for network boot and provisioning (bare metal, IP phones, Raspberry Pi fleets). Kubernetes pod IPs are assigned by the CNI plug-in, not DHCP.</li>
+<li>Security: DHCP is unauthenticated. Mitigate with DHCP snooping and dynamic ARP inspection on switches.</li>
+</ul></div>
+
+<h2 id="s7">Quick revision summary</h2>
+<ul>
+<li>DHCP automatically configures IP, mask, gateway, DNS and more; successor to BOOTP.</li>
+<li>DORA = Discover, Offer, Request, Acknowledge; UDP 67 (server) and 68 (client); first messages are broadcasts from 0.0.0.0.</li>
+<li>Addresses are leased; clients renew at 50%. Reservation = fixed address bound to a MAC.</li>
+<li>Broadcasts stop at routers, so use a DHCP relay/helper to reach a central server on another subnet.</li>
+<li>169.254.x.x means DHCP failed.</li>
+</ul>
+
+<h2 id="s8">Important terminology</h2>
+<dl class="terms">
+<dt>Scope</dt><dd>A range of addresses a DHCP server may lease for one subnet.</dd>
+<dt>Lease</dt><dd>Time-limited right to use an address.</dd>
+<dt>Reservation</dt><dd>Permanent address-to-MAC mapping in the DHCP server.</dd>
+<dt>Relay / helper</dt><dd>Router feature forwarding DHCP between subnets.</dd>
+<dt>giaddr</dt><dd>Field carrying the relay's address so the server picks the right scope.</dd>
+<dt>DHCP snooping</dt><dd>Switch feature that blocks unauthorised DHCP servers.</dd>
+</dl>
+
+<h2 id="s9">References and further reading</h2>
+<ul class="refs">
+<li>RFC 2131 — Dynamic Host Configuration Protocol. RFC 2132 — DHCP options. RFC 8415 — DHCPv6.</li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/network-layer/what-is-dhcp/">What is DHCP?</a> / Microsoft Learn — <a href="https://learn.microsoft.com/windows-server/networking/technologies/dhcp/dhcp-top">DHCP overview</a></li>
+<li>AWS — <a href="https://docs.aws.amazon.com/vpc/latest/userguide/VPC_DHCP_Options.html">DHCP option sets</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 17 — DHCP.</li>
+</ul>
+
+<div class="pager"><a href="16-nat.html"><small>← Previous topic</small>Network Address Translation (NAT)</a><a class="next" href="18-dns.html"><small>Next topic →</small>DNS and DNS Records</a></div>
+</main></body></html>

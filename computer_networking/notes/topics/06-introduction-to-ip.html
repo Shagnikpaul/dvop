@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Introduction to IP — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 6 of 39</span><span><a href="05-cloud-concepts.html">‹ Prev</a> &nbsp; <a href="07-tcp-udp.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 06 <span class="badge o">Professor Messer</span></div>
+<h1>Introduction to IP</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 6</b>: Introduction to IP <span class="badge">Objective 1.4</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">The moving-truck analogy</a></li><li><a href="#s2">Encapsulation inside an Ethernet frame</a></li><li><a href="#s3">The IPv4 packet header</a></li><li><a href="#s4">TCP and UDP at Layer 4</a></li><li><a href="#s5">Ports and sockets</a></li><li><a href="#s6">Worked example: three applications at once</a></li><li><a href="#s7">Quick revision summary</a></li><li><a href="#s8">Important terminology</a></li><li><a href="#s9">References and further reading</a></li></ol></nav>
+<p>Almost everything in this course sits on top of <strong>TCP/IP</strong>. It is easy to lose track of what "moving packets across a network" really means, so this page builds the picture from scratch: IP carries data between devices, TCP or UDP packages the data for applications, and port numbers decide which application receives it.</p>
+
+<h2 id="s1">The moving-truck analogy</h2>
+<p>Imagine moving house. You pack belongings into boxes, load the boxes on a truck, and the truck drives along roads to the new address. At the new house, each box is carried to the right room.</p>
+<table>
+<tr><th>Analogy</th><th>Networking</th></tr>
+<tr><td>Roads</td><td>The network itself: Ethernet, Wi-Fi, a WAN link…</td></tr>
+<tr><td>Moving truck</td><td><strong>IP</strong> (Internet Protocol): does the heavy lifting of moving data between devices</td></tr>
+<tr><td>Boxes on the truck</td><td><strong>TCP or UDP</strong> segments that hold the data</td></tr>
+<tr><td>Contents of the boxes</td><td>Application data (a web page, an email)</td></tr>
+<tr><td>House street address</td><td>Destination <strong>IP address</strong></td></tr>
+<tr><td>Room in the house</td><td><strong>Port number</strong> (which application gets the box)</td></tr>
+</table>
+
+<h2 id="s2">Encapsulation inside an Ethernet frame</h2>
+<p>Putting data inside other protocols' payloads is called <strong>encapsulation</strong>. On an Ethernet network a single frame looks like nested boxes:</p>
+<figure>
+<svg viewBox="0 0 760 190" role="img" aria-label="Ethernet frame containing an IP packet containing a TCP segment containing HTTP data">
+<rect class="boxw" x="10" y="20" width="740" height="130" rx="5" style="fill:none"/><text x="20" y="40" class="t-w">Ethernet frame</text>
+<rect class="boxw" x="25" y="55" width="110" height="80" rx="3"/><text x="80" y="90" text-anchor="middle" class="t-s">Ethernet</text><text x="80" y="106" text-anchor="middle" class="t-s">header</text>
+<rect class="boxg" x="140" y="48" width="500" height="95" rx="4" style="fill:none"/><text x="150" y="65" class="t-g">IP packet</text>
+<rect class="boxg" x="150" y="75" width="90" height="58" rx="3"/><text x="195" y="100" text-anchor="middle" class="t-s">IP</text><text x="195" y="115" text-anchor="middle" class="t-s">header</text>
+<rect class="boxa" x="245" y="70" width="390" height="68" rx="3" style="fill:none"/><text x="255" y="86" class="t-a">TCP / UDP segment</text>
+<rect class="boxa" x="255" y="92" width="90" height="40" rx="3"/><text x="300" y="116" text-anchor="middle" class="t-s">TCP hdr</text>
+<rect class="box" x="350" y="92" width="275" height="40" rx="3"/><text x="487" y="116" text-anchor="middle">Application data (e.g. HTTP)</text>
+<rect class="boxw" x="650" y="55" width="90" height="80" rx="3"/><text x="695" y="90" text-anchor="middle" class="t-s">Ethernet</text><text x="695" y="106" text-anchor="middle" class="t-s">trailer (FCS)</text>
+</svg>
+<figcaption>Ethernet header → IP header → TCP header → HTTP data → Ethernet trailer.</figcaption>
+</figure>
+
+<h2 id="s3">The IPv4 packet header</h2>
+<p>The IP header is where the instructions for the "truck driver" live. Knowing the fields explains many networking behaviours (TTL, fragmentation, QoS).</p>
+<figure>
+<svg viewBox="0 0 700 330" role="img" aria-label="IPv4 header fields in 32-bit rows">
+<g class="t-s"><text x="10" y="14">0</text><text x="170" y="14">8</text><text x="330" y="14">16</text><text x="500" y="14">24</text><text x="660" y="14">31</text></g>
+<g>
+<rect class="boxa" x="10" y="20" width="85" height="40"/><text x="52" y="45" text-anchor="middle" class="t-s">Version (4)</text>
+<rect class="boxa" x="95" y="20" width="85" height="40"/><text x="137" y="45" text-anchor="middle" class="t-s">IHL</text>
+<rect class="boxa" x="180" y="20" width="160" height="40"/><text x="260" y="45" text-anchor="middle" class="t-s">DSCP / ECN</text>
+<rect class="boxa" x="340" y="20" width="350" height="40"/><text x="515" y="45" text-anchor="middle" class="t-s">Total length</text>
+<rect class="boxa" x="10" y="60" width="330" height="40"/><text x="175" y="85" text-anchor="middle" class="t-s">Identification</text>
+<rect class="boxa" x="340" y="60" width="75" height="40"/><text x="377" y="85" text-anchor="middle" class="t-s">Flags</text>
+<rect class="boxa" x="415" y="60" width="275" height="40"/><text x="552" y="85" text-anchor="middle" class="t-s">Fragment offset</text>
+<rect class="boxw" x="10" y="100" width="170" height="40"/><text x="95" y="125" text-anchor="middle" class="t-w">Time To Live (TTL)</text>
+<rect class="boxg" x="180" y="100" width="160" height="40"/><text x="260" y="125" text-anchor="middle" class="t-g">Protocol (6=TCP, 17=UDP)</text>
+<rect class="boxa" x="340" y="100" width="350" height="40"/><text x="515" y="125" text-anchor="middle" class="t-s">Header checksum</text>
+<rect class="boxg" x="10" y="140" width="680" height="40"/><text x="350" y="165" text-anchor="middle" class="t-g">Source IP address (32 bits)</text>
+<rect class="boxg" x="10" y="180" width="680" height="40"/><text x="350" y="205" text-anchor="middle" class="t-g">Destination IP address (32 bits)</text>
+<rect class="box" x="10" y="220" width="680" height="40"/><text x="350" y="245" text-anchor="middle" class="t-s">Options (optional, rare) + padding</text>
+<rect class="box" x="10" y="260" width="680" height="50" style="stroke-dasharray:4 3"/><text x="350" y="290" text-anchor="middle">Payload: TCP / UDP / ICMP segment …</text>
+</g>
+</svg>
+<figcaption>IPv4 header, 20 bytes without options. Each row is 32 bits wide.</figcaption>
+</figure>
+<table>
+<tr><th>Field</th><th>Purpose</th></tr>
+<tr><td>Version</td><td>4 for IPv4 (6 for IPv6).</td></tr>
+<tr><td>IHL</td><td>Header length in 32-bit words (5 = 20 bytes).</td></tr>
+<tr><td>DSCP / ECN</td><td>Quality-of-service marking and congestion notification (formerly "type of service").</td></tr>
+<tr><td>Total length</td><td>Size of header plus data, in bytes (max 65,535).</td></tr>
+<tr><td>Identification, Flags, Fragment offset</td><td>Used to split a packet into fragments and reassemble them; the <em>Don't Fragment</em> flag forbids splitting.</td></tr>
+<tr><td>TTL</td><td>Hop limit; reduced by 1 at every router; packet dropped at 0.</td></tr>
+<tr><td>Protocol</td><td>What is inside: 1 = ICMP, 6 = TCP, 17 = UDP, 47 = GRE, 50 = ESP.</td></tr>
+<tr><td>Header checksum</td><td>Detects corruption of the header (recomputed at each hop because TTL changes).</td></tr>
+<tr><td>Source / Destination address</td><td>Who sent it and where it is going.</td></tr>
+</table>
+
+<h2 id="s4">TCP and UDP at Layer 4</h2>
+<p>TCP and UDP operate at OSI Layer 4. Their first job is <strong>multiplexing</strong>: many applications can use the same two machines at the same time, because each conversation uses different port numbers.</p>
+<table>
+<tr><th></th><th>TCP (Transmission Control Protocol)</th><th>UDP (User Datagram Protocol)</th></tr>
+<tr><td>Connection</td><td>Connection-oriented: formal setup and teardown</td><td>Connectionless: just send</td></tr>
+<tr><td>Delivery</td><td>Reliable: acknowledgements and retransmission</td><td>"Unreliable": no acknowledgements, no retransmission</td></tr>
+<tr><td>Ordering</td><td>Segments numbered, delivered in order</td><td>No ordering guarantee</td></tr>
+<tr><td>Flow control</td><td>Yes: receiver tells sender to slow down/speed up</td><td>None</td></tr>
+<tr><td>Overhead</td><td>Higher (20-byte header minimum)</td><td>Lower (8-byte header)</td></tr>
+<tr><td>Typical use</td><td>Web, email, SSH, file transfer, databases</td><td>DNS queries, VoIP, video streaming, games, DHCP, NTP, QUIC</td></tr>
+</table>
+<p>"Unreliable" does not mean UDP loses more data. The network treats both identically. It simply means UDP gives no delivery confirmation, so any recovery has to be done by the application itself, if it matters. The <a href="07-tcp-udp.html">next page</a> explains TCP's inner workings.</p>
+
+<h2 id="s5">Ports and sockets</h2>
+<p>A <strong>port</strong> is a 16-bit number (0–65,535) that identifies <em>which application</em> on a host should receive the data. A <strong>socket</strong> is the combination of an <strong>IP address + protocol + port</strong>. A connection is identified by both ends' sockets, usually called a <strong>5-tuple</strong>: source IP, source port, destination IP, destination port, protocol.</p>
+<table>
+<tr><th>Range</th><th>Name</th><th>Usage</th></tr>
+<tr><td>0 – 1023</td><td>Well-known (non-ephemeral) ports</td><td>Permanent, assigned to standard services (80, 443, 22, 53…) on servers</td></tr>
+<tr><td>1024 – 49151</td><td>Registered ports</td><td>Assigned to specific applications (e.g. 3306 MySQL, 5432 PostgreSQL, 8080 alternative HTTP)</td></tr>
+<tr><td>49152 – 65535</td><td>Dynamic / private (ephemeral)</td><td>Temporary client-side ports. (Many OSs use 1024+ or their own range, e.g. Linux 32768–60999.)</td></tr>
+</table>
+<p>Typically the <strong>server</strong> listens on a well-known port and the <strong>client</strong> picks a random ephemeral source port. This is a convention, not a rule: servers can run on any port.</p>
+<div class="callout warn"><span class="tag">Common misconceptions</span>
+<ul>
+<li>Changing a port is <strong>not security</strong>. It only changes which "room" receives the data. You still need a firewall to decide what is allowed. (Moving SSH off port 22 cuts log noise from bots but does not stop a determined scan.)</li>
+<li>If you change a standard service's port, clients must be told — browsers only try 80/443 by default.</li>
+<li><strong>TCP port 80 and UDP port 80 are different.</strong> Two different applications could use them at the same time.</li>
+</ul></div>
+
+<h2 id="s6">Worked example: three applications at once</h2>
+<p>Client <code>10.0.0.1</code> talks to server <code>10.0.0.2</code>. The server offers a website on TCP 80, a VoIP service on UDP 5004 and email (IMAP) on TCP 143. The client opens all three simultaneously using different ephemeral source ports:</p>
+<figure>
+<svg viewBox="0 0 760 240" role="img" aria-label="Client with three connections to three server ports">
+<rect class="box" x="20" y="40" width="170" height="150" rx="5"/><text x="105" y="62" text-anchor="middle" class="t-b">Client 10.0.0.1</text>
+<text x="40" y="100" class="t-s">browser  src port 3000</text><text x="40" y="130" class="t-s">VoIP app src port 7100</text><text x="40" y="160" class="t-s">mail app src port 4407</text>
+<rect class="box" x="570" y="40" width="170" height="150" rx="5"/><text x="655" y="62" text-anchor="middle" class="t-b">Server 10.0.0.2</text>
+<text x="585" y="100" class="t-s">web   TCP 80</text><text x="585" y="130" class="t-s">VoIP  UDP 5004</text><text x="585" y="160" class="t-s">email TCP 143</text>
+<path class="lna" d="M190 96 L570 96"/><path class="lng" d="M190 126 L570 126"/><path class="lnw" d="M190 156 L570 156"/>
+<text x="380" y="90" text-anchor="middle" class="t-s">10.0.0.1:3000 → 10.0.0.2:80 (TCP)</text>
+<text x="380" y="120" text-anchor="middle" class="t-s">10.0.0.1:7100 → 10.0.0.2:5004 (UDP)</text>
+<text x="380" y="150" text-anchor="middle" class="t-s">10.0.0.1:4407 → 10.0.0.2:143 (TCP)</text>
+<text x="380" y="215" text-anchor="middle" class="t-s">Replies simply swap source and destination (IP and port).</text>
+</svg>
+<figcaption>Multiplexing: the same two hosts, three independent conversations.</figcaption>
+</figure>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>Security-group and firewall rules are written in terms of <strong>protocol + port + source</strong>. "Why can't I reach my service?" is often a missing rule for TCP/8080 or a service bound only to <code>127.0.0.1</code>.</li>
+<li>Check what is listening: <code>ss -tulpn</code> on Linux shows protocol, address, port and process.</li>
+<li>Containers publish ports (<code>docker run -p 8080:80</code> maps host TCP 8080 to container 80). Kubernetes Services map service ports to pod ports.</li>
+<li>A host has only about 28,000–64,000 ephemeral ports; very busy proxies or NAT gateways can run out ("port exhaustion"), which looks like random connection failures.</li>
+</ul></div>
+
+<h2 id="s7">Quick revision summary</h2>
+<ul>
+<li>IP moves packets between devices; TCP/UDP deliver them to the right application using ports.</li>
+<li>Data is encapsulated: Ethernet → IP → TCP/UDP → application data.</li>
+<li>TCP: connection-oriented, reliable, ordered, flow-controlled. UDP: connectionless, low overhead, no acknowledgements.</li>
+<li>Ports 0–1023 well-known; 1024–49151 registered; the rest ephemeral. Ports are 0–65535; TCP and UDP are separate spaces.</li>
+<li>A socket = IP + protocol + port. Changing ports is not security.</li>
+<li>IPv4 header protocol field: 1 ICMP, 6 TCP, 17 UDP.</li>
+</ul>
+
+<h2 id="s8">Important terminology</h2>
+<dl class="terms">
+<dt>Multiplexing</dt><dd>Carrying many applications' conversations over the same link and hosts.</dd>
+<dt>Socket</dt><dd>IP address + protocol + port.</dd>
+<dt>Ephemeral port</dt><dd>Short-lived client-side port chosen at random.</dd>
+<dt>Payload</dt><dd>The data carried inside a header/trailer.</dd>
+<dt>Datagram</dt><dd>A self-contained UDP message (also used loosely for IP packets).</dd>
+</dl>
+
+<h2 id="s9">References and further reading</h2>
+<ul class="refs">
+<li>RFC 791 — Internet Protocol. RFC 9293 — Transmission Control Protocol. RFC 768 — User Datagram Protocol.</li>
+<li>IANA — <a href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml">Service Name and Transport Protocol Port Number Registry</a></li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/ddos/glossary/tcp-ip/">What is TCP/IP?</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 6 — Introduction to IP.</li>
+</ul>
+
+<div class="pager"><a href="05-cloud-concepts.html"><small>← Previous topic</small>Cloud Concepts and Models</a><a class="next" href="07-tcp-udp.html"><small>Next topic →</small>TCP and UDP in Depth</a></div>
+</main></body></html>
