@@ -1,0 +1,141 @@
+<p>Devices run 24 hours a day, 365 days a year, and you need to know when something goes wrong — ideally before users do. This page explains the main monitoring data sources from the playlist: <strong>SNMP</strong> (polling and traps — Video 34), <strong>NetFlow</strong>, <strong>packet analysers</strong>, <strong>syslog and SIEM</strong>, <strong>performance baselines</strong>, <strong>API automation</strong> and <strong>port mirroring</strong> (Video 35). In DevOps these map to metrics, logs, flow logs and observability platforms.</p>
+
+<h2>SNMP — Simple Network Management Protocol</h2>
+<h3>What and why</h3>
+<p>SNMP gives network devices (switches, routers, firewalls, servers, printers, UPS units) a standard management interface, regardless of manufacturer. A central <strong>network management station (NMS)</strong> asks devices for information — for example, "how many bytes have entered interface 3?" — stores the answers, graphs them and raises alerts.</p>
+<figure>
+<svg viewBox="0 0 780 290" role="img" aria-label="SNMP polling on UDP 161 and traps on UDP 162 between managed device agent and management station">
+<rect class="boxa" x="10" y="60" width="200" height="130" rx="5"/><text x="110" y="82" text-anchor="middle" class="t-b">Network management</text><text x="110" y="98" text-anchor="middle" class="t-b">station (NMS / manager)</text><text x="110" y="125" text-anchor="middle" class="t-s">polls every 1–5 min</text><text x="110" y="143" text-anchor="middle" class="t-s">stores &amp; graphs data</text><text x="110" y="161" text-anchor="middle" class="t-s">receives traps</text>
+<rect class="boxg" x="560" y="40" width="210" height="170" rx="5"/><text x="665" y="62" text-anchor="middle" class="t-b">Managed device</text><text x="665" y="78" text-anchor="middle" class="t-s">SNMP agent</text>
+<rect class="box" x="580" y="95" width="170" height="90" rx="3"/><text x="665" y="115" text-anchor="middle" class="t-s">MIB (database of OIDs)</text><text x="665" y="135" text-anchor="middle" class="t-s" style="font-size:10px">ifInOctets  1.3.6.1.2.1.2.2.1.10</text><text x="665" y="152" text-anchor="middle" class="t-s" style="font-size:10px">sysUpTime   1.3.6.1.2.1.1.3</text><text x="665" y="169" text-anchor="middle" class="t-s" style="font-size:10px">cpu, temp… (vendor MIBs)</text>
+<path class="lna" d="M210 85 L560 85"/><text x="385" y="77" text-anchor="middle" class="t-a" style="font-size:11px">GET / GETNEXT / GETBULK  → UDP 161</text>
+<path class="lng" d="M560 110 L210 110"/><text x="385" y="128" text-anchor="middle" class="t-g" style="font-size:11px">Response (value)</text>
+<path class="lnw" d="M560 170 L210 170"/><text x="385" y="190" text-anchor="middle" class="t-w" style="font-size:11px">TRAP / INFORM (unsolicited alert) → UDP 162</text>
+<text x="10" y="250" class="t-s">Polling = manager asks. Trap = device tells, immediately, when a threshold or event occurs.</text>
+</svg>
+<figcaption>SNMP polling uses UDP 161; traps are sent to the manager on UDP 162.</figcaption>
+</figure>
+
+<h3>MIB and OID</h3>
+<ul>
+<li>The <strong>MIB</strong> (Management Information Base) is the database of manageable values on a device, organised as a tree.</li>
+<li>Each value is identified by an <strong>OID</strong> (Object Identifier): a dotted number path through the tree. Example <code>1.3.6.1.2.1.11.28.0</code> = ISO(1).org(3).DoD(6).internet(1).mgmt(2).mib-2(1).snmp(11).snmpInGetResponses(28).instance(0).</li>
+<li><strong>MIB-2</strong> (SNMPv2-MIB) is the standard set of OIDs common to all devices (interfaces, system name, uptime, IP statistics). Manufacturers add <strong>private/enterprise MIBs</strong> for their own features (CPU, fans, VPN sessions). Import the vendor's MIB file into the NMS to translate numbers into names.</li>
+<li>A <strong>MIB walker</strong> (MIB browser, <code>snmpwalk</code>) cycles through every OID starting at a root (e.g. 1.3.6.1) and lists what the device offers.</li>
+</ul>
+<pre><code>snmpwalk -v2c -c public 10.1.10.64 1.3.6.1.2.1.1          <span class="c"># system group: name, contact, uptime</span>
+snmpget  -v2c -c public 10.1.10.64 1.3.6.1.2.1.2.2.1.10.3  <span class="c"># bytes into interface 3</span>
+snmpwalk -v3 -l authPriv -u monitor -a SHA -A 'authpass' -x AES -X 'privpass' 10.1.10.64 sysDescr</code></pre>
+
+<h3>Versions</h3>
+<table>
+<tr><th>Version</th><th>Features</th><th>Security</th></tr>
+<tr><td>SNMPv1</td><td>Original; one request, one response</td><td>Community string in clear text; no encryption</td></tr>
+<tr><td>SNMPv2c</td><td>Adds bulk retrieval (GetBulk) for efficiency</td><td>Still community string; clear text</td></tr>
+<tr><td><strong>SNMPv3</strong></td><td>Same operations</td><td><strong>Authentication (username + hashed password), message integrity and encryption</strong> — the one to use</td></tr>
+</table>
+<p>A <strong>community string</strong> is a simple shared password used by v1/v2c. Typical: <code>public</code> for read-only, <code>private</code> for read-write — <em>change these defaults</em>, restrict by source IP, and prefer v3. A trap community string authenticates trap messages.</p>
+
+<h3>Polling versus traps</h3>
+<table>
+<tr><th></th><th>Polling (UDP 161)</th><th>Trap (UDP 162)</th></tr>
+<tr><td>Initiated by</td><td>Manager</td><td>Device (agent)</td></tr>
+<tr><td>Good for</td><td>Trend graphs, utilisation, capacity planning</td><td>Immediate alerts: link down, high CRC errors, fan failure</td></tr>
+<tr><td>Weakness</td><td>Problems found only at the next poll</td><td>Fire-and-forget over UDP (an "inform" is the acknowledged version)</td></tr>
+</table>
+<p>Example: configure a switch to send a trap if CRC errors on an interface rise by 5; the NMS receives it instantly and can email on-call staff or run a remediation script.</p>
+
+<h2>NetFlow (and IPFIX, sFlow)</h2>
+<p><strong>NetFlow</strong> summarises <em>who talked to whom</em>. A <strong>flow</strong> is a set of packets sharing source/destination IP, ports and protocol. A <strong>probe/exporter</strong> (a router/switch with flow export, or a probe on a tap or SPAN port) builds statistics from packets and sends flow records to a single <strong>collector</strong>, which stores them and generates reports: top-10 conversations, top endpoints, top applications by port (e.g. TLS, SQL Server, web). It is <em>metadata</em>, far smaller than full packets. The open standard version is <strong>IPFIX</strong>; <strong>sFlow</strong> is a sampling-based alternative.</p>
+<figure>
+<svg viewBox="0 0 780 200" role="img" aria-label="NetFlow: probes send flow summaries to a collector which produces reports">
+<rect class="box" x="10" y="30" width="120" height="44" rx="4"/><text x="70" y="57" text-anchor="middle" class="t-s">Switch / router</text>
+<rect class="boxw" x="170" y="30" width="120" height="44" rx="4"/><text x="230" y="50" text-anchor="middle" class="t-b">Probe / exporter</text><text x="230" y="66" text-anchor="middle" class="t-s">builds flow records</text>
+<rect class="box" x="10" y="110" width="120" height="44" rx="4"/><text x="70" y="137" text-anchor="middle" class="t-s">Other segment</text>
+<rect class="boxw" x="170" y="110" width="120" height="44" rx="4"/><text x="230" y="130" text-anchor="middle" class="t-b">Probe / exporter</text><text x="230" y="146" text-anchor="middle" class="t-s">tap or SPAN port</text>
+<rect class="boxa" x="400" y="60" width="150" height="70" rx="4"/><text x="475" y="88" text-anchor="middle" class="t-b">Collector</text><text x="475" y="106" text-anchor="middle" class="t-s">database + reports</text>
+<rect class="boxg" x="620" y="60" width="150" height="70" rx="4"/><text x="695" y="88" text-anchor="middle" class="t-b">Dashboard</text><text x="695" y="106" text-anchor="middle" class="t-s">top talkers, apps</text>
+<path class="ln" d="M130 52 L170 52 M130 132 L170 132"/><path class="lna" d="M290 52 L400 85 M290 132 L400 105 M550 95 L620 95"/>
+</svg>
+<figcaption>Flow records from many probes are summarised in one collector.</figcaption>
+</figure>
+
+<h2>Protocol analysers and packet storage</h2>
+<p>Where NetFlow shows summaries, a <strong>protocol analyser</strong> shows the actual frames (wired or wireless) in readable form, so you can drill into one conversation. Some organisations record every packet to large storage arrays for later forensic analysis. See <a href="24-wireshark.html">Packet Analysis with Wireshark and tcpdump</a>.</p>
+
+<h2>Performance baseline</h2>
+<p>Collecting data over time reveals what a <strong>normal</strong> day looks like — a <strong>network performance baseline</strong> for links, devices and applications. During an incident you compare current utilisation, latency or error rates with the baseline to decide whether a number is unusual. Baselines also support capacity planning and anomaly alerts. A SIEM or monitoring console can display normal ranges for long periods and alert on deviations.</p>
+
+<h2>Logs: syslog and the SIEM</h2>
+<p>Every device keeps log files: authentication attempts, interface changes, configuration edits, firewall decisions. <strong>Syslog</strong> is the standard protocol (UDP 514; TCP 514/6514 with TLS for reliability) for sending those logs to a central server — regardless of vendor. Each syslog message carries the originating <strong>device</strong>, a <strong>facility</strong> code (which program/subsystem created it) and a <strong>severity</strong> level.</p>
+<table>
+<tr><th>Severity</th><th>Name</th><th>Meaning</th></tr>
+<tr><td>0</td><td>Emergency</td><td>System unusable</td></tr>
+<tr><td>1</td><td>Alert</td><td>Immediate action needed</td></tr>
+<tr><td>2</td><td>Critical</td><td>Critical condition</td></tr>
+<tr><td>3</td><td>Error</td><td>Error condition</td></tr>
+<tr><td>4</td><td>Warning</td><td>Warning</td></tr>
+<tr><td>5</td><td>Notice</td><td>Normal but significant</td></tr>
+<tr><td>6</td><td>Informational</td><td>Routine information</td></tr>
+<tr><td>7</td><td>Debug</td><td>Debug detail</td></tr>
+</table>
+<p>Lower number = more severe. Configure what level a device sends (<code>logging trap warnings</code>, <code>logging host 10.1.10.50</code>).</p>
+<p>A <strong>SIEM</strong> (Security Information and Event Manager) collects syslog, NetFlow, server and application logs into one large database. Benefits:</p>
+<ul>
+<li><strong>Dashboards</strong> with real-time status, alerts on failed authentications, devices going offline;</li>
+<li><strong>Correlation and reports</strong>: follow one application's traffic from a server through a switch and firewall to the Internet link, comparing statistics across devices;</li>
+<li><strong>Ad-hoc queries</strong>: searching for <code>fail* AND password</code> reveals repeated failed logons (e.g. an account "Hackzore" with bad passwords) and can expose brute-force or password-spraying attacks;</li>
+<li><strong>Forensics</strong>: reconstruct who authenticated when and what they used;</li>
+<li><strong>Tuning</strong>: you may not want to store every informational message; set severity filters so the database keeps warnings and above.</li>
+</ul>
+
+<h2>API integration</h2>
+<p>Administering hundreds of devices by logging in over SSH one at a time is tedious and error-prone. Modern devices expose an <strong>API</strong> (REST/JSON over HTTPS, NETCONF/RESTCONF, gNMI) so scripts and tools can query and configure them directly, in the device's native language, and make changes across thousands of devices with one action — with proper error handling.</p>
+<pre><code>curl -sk -u admin:$PASS -H "Accept: application/yang-data+json" \
+  https://10.1.10.1/restconf/data/ietf-interfaces:interfaces/interface=GigabitEthernet1</code></pre>
+
+<h2>Port mirroring (SPAN) and taps</h2>
+<p>Many tools (IDS/IPS, NetFlow probes, analysers) need copies of the traffic. A switch can copy traffic from one or more ports, VLANs — even from another switch (remote SPAN/ERSPAN) — to a monitoring port. This is <strong>port mirroring</strong>, called <strong>SPAN</strong> (Switched Port Analyzer) on Cisco. A physical <strong>network tap</strong> placed in the cable between two devices does the same without using switch resources. The monitoring device receives a copy while the original goes on to the server.</p>
+<pre><code>monitor session 1 source interface Gi0/1 both
+monitor session 1 destination interface Gi0/24</code></pre>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li><strong>Metrics, logs, traces</strong> are the three pillars of observability. SNMP is the old metric protocol; today you scrape <strong>Prometheus</strong> endpoints (<code>/metrics</code>), use agents (CloudWatch agent, Telegraf, Datadog), or collect with OpenTelemetry. Prometheus has an <em>snmp_exporter</em> for network gear. Grafana provides dashboards; Alertmanager/PagerDuty handle alerts (the modern trap).</li>
+<li><strong>Cloud flow logs:</strong> VPC Flow Logs (AWS), NSG flow logs (Azure), VPC flow logs (GCP) are NetFlow-style records of accepted/rejected traffic — the first place to check for security-group denies. Traffic Mirroring is cloud SPAN.</li>
+<li><strong>Central logging</strong>: CloudWatch Logs, ELK/OpenSearch, Loki, Splunk, Datadog; ship logs with Fluent Bit/Vector/rsyslog. SIEMs: Splunk, Microsoft Sentinel, Wazuh, Elastic Security. Keep time synchronised with NTP so logs correlate.</li>
+<li><strong>Baselines and SLOs:</strong> record normal latency/error/saturation and alert on <em>symptoms</em> (user-visible SLO burn) rather than only on raw device values.</li>
+<li><strong>APIs</strong> are how cloud and SDN work; every console action is an API call, which you drive from Terraform, SDKs and CLIs. Audit these calls with CloudTrail.</li>
+<li>Secure monitoring: SNMPv3, TLS syslog, restrict management access to monitoring subnets, don't expose SNMP/UDP 161 to the Internet (it is a classic amplification and information-leak risk).</li>
+</ul></div>
+
+<h2>Quick revision summary</h2>
+<ul>
+<li>SNMP: manager polls agents over UDP 161 for values in a MIB identified by OIDs; traps (UDP 162) are device-initiated alerts. v1/v2c = clear text with community strings; v3 = authentication + encryption.</li>
+<li>NetFlow: probes → collector; flow metadata (top talkers, applications). Protocol analyser: raw packets.</li>
+<li>Baseline = what normal looks like; compare during troubleshooting.</li>
+<li>Syslog (UDP 514) sends logs with facility and severity (0 emergency … 7 debug) to a SIEM, which correlates, alerts, reports and supports forensics.</li>
+<li>APIs automate device management at scale; port mirroring/SPAN/taps provide packet copies for IDS/IPS and monitoring.</li>
+</ul>
+
+<h2>Important terminology</h2>
+<dl class="terms">
+<dt>NMS</dt><dd>Network management station.</dd>
+<dt>Agent</dt><dd>SNMP software on a device that answers queries.</dd>
+<dt>MIB / OID</dt><dd>Database of values / numeric name of a value.</dd>
+<dt>Community string</dt><dd>Shared password for SNMPv1/v2c.</dd>
+<dt>Flow</dt><dd>Packets sharing the same addresses, ports and protocol.</dd>
+<dt>Collector</dt><dd>Central system storing flow data.</dd>
+<dt>SIEM</dt><dd>Security Information and Event Manager.</dd>
+<dt>SPAN</dt><dd>Switched Port Analyzer (port mirroring).</dd>
+<dt>Facility / severity</dt><dd>Syslog source category / importance level.</dd>
+</dl>
+
+<h2>References and further reading</h2>
+<ul class="refs">
+<li>RFC 3411–3418 (SNMPv3), RFC 5424 (Syslog), RFC 7011 (IPFIX), RFC 3954 (NetFlow v9).</li>
+<li>Cisco — <a href="https://www.cisco.com/c/en/us/support/docs/ip/simple-network-management-protocol-snmp/7244-snmp-trap.html">SNMP traps and polling</a>; <a href="https://www.cisco.com/c/en/us/products/ios-nx-os-software/ios-netflow/index.html">NetFlow</a></li>
+<li>AWS — <a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html">VPC Flow Logs</a></li>
+<li>Prometheus — <a href="https://github.com/prometheus/snmp_exporter">snmp_exporter</a>; <a href="https://prometheus.io/docs/introduction/overview/">Overview</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Videos 34 and 35 — SNMP; Logs and Monitoring.</li>
+</ul>

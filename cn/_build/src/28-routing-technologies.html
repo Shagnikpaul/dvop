@@ -1,0 +1,167 @@
+<p>The <a href="15-routing-basics.html">Static and Dynamic Routing</a> page showed what routing is. This page looks inside the routing table and explains how a router chooses between several candidate routes, using three tie-breakers in a fixed order: <strong>longest prefix</strong>, then <strong>administrative distance</strong>, then <strong>metric</strong>. It also covers redundant gateways (first-hop redundancy) and sub-interfaces.</p>
+
+<h2>Reading a routing table</h2>
+<p>Almost every device has a routing table: workstations, servers, firewalls and routers. Everything you do when troubleshooting routing begins and ends with it. The format below is from a Cisco router; Linux and Windows show the same information differently.</p>
+<pre><code>Codes: C - connected, S - static, R - RIP, D - EIGRP, O - OSPF, B - BGP, * - candidate default
+
+C    10.10.10.0/24 is directly connected, GigabitEthernet0/0
+R    10.10.30.0/24 [120/1] via 10.10.50.2, 00:00:14, Serial0/3/1</code></pre>
+<figure>
+<svg viewBox="0 0 780 220" role="img" aria-label="Anatomy of one routing table line">
+<rect class="boxa" x="10" y="60" width="40" height="44"/><text x="30" y="88" text-anchor="middle" class="t-b">R</text>
+<rect class="boxg" x="60" y="60" width="150" height="44"/><text x="135" y="88" text-anchor="middle">10.10.30.0/24</text>
+<rect class="boxw" x="220" y="60" width="90" height="44"/><text x="265" y="88" text-anchor="middle">[120/1]</text>
+<rect class="box" x="320" y="60" width="140" height="44"/><text x="390" y="88" text-anchor="middle">via 10.10.50.2</text>
+<rect class="box" x="470" y="60" width="100" height="44"/><text x="520" y="88" text-anchor="middle">00:00:14</text>
+<rect class="box" x="580" y="60" width="150" height="44"/><text x="655" y="88" text-anchor="middle">Serial0/3/1</text>
+<g class="t-s"><text x="30" y="130" text-anchor="middle">Route code</text><text x="30" y="145" text-anchor="middle">(learned by RIP)</text>
+<text x="135" y="130" text-anchor="middle">Destination subnet</text><text x="135" y="145" text-anchor="middle">+ prefix length</text>
+<text x="265" y="130" text-anchor="middle">Admin distance</text><text x="265" y="145" text-anchor="middle">/ metric</text>
+<text x="390" y="130" text-anchor="middle">Next hop</text><text x="520" y="130" text-anchor="middle">Age of route</text><text x="655" y="130" text-anchor="middle">Exit interface</text></g>
+</svg>
+<figcaption>Fields of a routing table entry. In RIP the metric is hop count, so "1" means one hop away.</figcaption>
+</figure>
+
+<h2>How the router chooses: three steps</h2>
+<figure>
+<svg viewBox="0 0 780 200" role="img" aria-label="Route selection order: prefix length, administrative distance, metric">
+<rect class="boxa" x="10" y="40" width="220" height="100" rx="5"/><text x="120" y="68" text-anchor="middle" class="t-b">1. Longest prefix match</text><text x="120" y="90" text-anchor="middle" class="t-s">most specific destination</text><text x="120" y="108" text-anchor="middle" class="t-s">wins (/32 beats /24 beats /16)</text>
+<rect class="boxg" x="280" y="40" width="220" height="100" rx="5"/><text x="390" y="68" text-anchor="middle" class="t-b">2. Administrative distance</text><text x="390" y="90" text-anchor="middle" class="t-s">same prefix, different sources:</text><text x="390" y="108" text-anchor="middle" class="t-s">most trusted source (lowest AD)</text>
+<rect class="boxw" x="550" y="40" width="220" height="100" rx="5"/><text x="660" y="68" text-anchor="middle" class="t-b">3. Metric</text><text x="660" y="90" text-anchor="middle" class="t-s">same protocol, same prefix:</text><text x="660" y="108" text-anchor="middle" class="t-s">lowest metric (cost) wins</text>
+<path class="lna" d="M230 90 L280 90 M500 90 L550 90"/>
+<text x="390" y="180" text-anchor="middle" class="t-s">If metrics tie, many routers load-balance across the equal-cost paths (ECMP).</text>
+</svg>
+<figcaption>Tie-breaking order.</figcaption>
+</figure>
+
+<h3>1. Prefix length (longest match)</h3>
+<p>The router compares the packet's destination with the subnet <em>and</em> prefix length of each route. If several routes match, the <strong>most specific</strong> (longest prefix) wins. Example: a packet for <code>192.168.1.6</code> with these routes:</p>
+<table>
+<tr><th>Route</th><th>Matches?</th><th>Specificity</th></tr>
+<tr><td>192.168.0.0/16</td><td>Yes</td><td>Least specific</td></tr>
+<tr><td>192.168.1.0/24</td><td>Yes</td><td>More specific</td></tr>
+<tr><td>192.168.1.6/32</td><td>Yes</td><td><strong>Most specific → chosen</strong></td></tr>
+</table>
+<p>Without the /32, the /24 wins over the /16. This is why a default route (0.0.0.0/0) is used only when nothing else matches. Longest-prefix match is checked <em>before</em> administrative distance: a more specific route from a less trusted protocol still beats a less specific static route.</p>
+
+<h3>2. Administrative distance (AD)</h3>
+<p>If the <em>same</em> prefix is offered by different sources (for example a static route and OSPF), the router prefers the most trusted source. AD is a number from 0 to 255 assigned to each source; <strong>lower is better</strong>. (These are Cisco defaults; other vendors use similar values.)</p>
+<table>
+<tr><th>Route source</th><th>Default AD</th><th>Comment</th></tr>
+<tr><td>Directly connected</td><td>0</td><td>Best possible: the subnet is on the router's own interface</td></tr>
+<tr><td>Static route</td><td>1</td><td>The administrator is assumed to know best</td></tr>
+<tr><td>eBGP</td><td>20</td><td>External BGP</td></tr>
+<tr><td>EIGRP (internal)</td><td>90</td><td></td></tr>
+<tr><td>OSPF</td><td>110</td><td></td></tr>
+<tr><td>IS-IS</td><td>115</td><td></td></tr>
+<tr><td>RIP</td><td>120</td><td></td></tr>
+<tr><td>iBGP</td><td>200</td><td>Internal BGP</td></tr>
+<tr><td>Unknown / unusable</td><td>255</td><td>Never installed</td></tr>
+</table>
+<p>A <strong>floating static route</strong> uses this on purpose: give a backup static route AD 130, and it appears in the table only when OSPF (110) loses its route.</p>
+
+<h3>3. Metric</h3>
+<p>Each routing protocol has its <em>own</em> metric to choose between several paths it knows about, and <strong>metrics cannot be compared between protocols</strong> (that is why AD exists). Lower is better.</p>
+<table>
+<tr><th>Protocol</th><th>Metric</th><th>Notes</th></tr>
+<tr><td>RIP</td><td>Hop count (max 15)</td><td>A one-hop path with a slow link beats a two-hop fast path — a weakness</td></tr>
+<tr><td>OSPF</td><td>Cost, derived from link bandwidth (reference bandwidth ÷ interface bandwidth); sum along the path</td><td>Link-state: every router knows the full topology and runs Dijkstra's shortest-path algorithm; areas (Area 0 = backbone) scale it</td></tr>
+<tr><td>EIGRP</td><td>Composite: bandwidth and delay (optionally load and reliability)</td><td>DUAL algorithm gives loop-free backup routes (feasible successors)</td></tr>
+<tr><td>BGP</td><td>Path attributes (weight, local preference, AS-path length, origin, MED…) — policy-based</td><td>Chooses by policy rather than speed; the Internet's routing protocol</td></tr>
+</table>
+<p>In the video's example the same network <code>10.10.30.0/24</code> appears with RIPv2 (<code>R</code>, [120/1], hop count 1) and then with EIGRP (<code>D</code>, [90/…], a much larger composite metric). Different AD and different metrics, same destination.</p>
+
+<h2>Dynamic protocol types</h2>
+<table>
+<tr><th>Category</th><th>Idea</th><th>Protocols</th></tr>
+<tr><td>Distance-vector</td><td>Tell neighbours "I can reach network X at distance N" (routing by rumour)</td><td>RIP; EIGRP (advanced)</td></tr>
+<tr><td>Link-state</td><td>Each router floods link status; every router builds the same map and computes shortest paths</td><td>OSPF, IS-IS</td></tr>
+<tr><td>Path-vector</td><td>Routes carry the list of autonomous systems traversed, used for loop prevention and policy</td><td>BGP</td></tr>
+</table>
+
+<h2>First-hop redundancy (FHRP)</h2>
+<h3>The problem</h3>
+<p>A host has <em>one</em> default gateway address. If that router fails, every host on the subnet loses connectivity, even if a second router is sitting next to it. Reconfiguring every workstation is not an option.</p>
+<h3>The solution: a virtual IP</h3>
+<p>Two (or more) routers share a <strong>virtual IP address (VIP)</strong> and virtual MAC. Hosts use the VIP as their default gateway. One router is <strong>active</strong> and answers for the VIP; the other is <strong>standby</strong>. The routers continually exchange <em>hello</em> messages. If the standby stops hearing the active router, it takes over the VIP and the virtual MAC, and hosts carry on, unaware.</p>
+<figure>
+<svg viewBox="0 0 780 320" role="img" aria-label="First hop redundancy: virtual IP moves to the standby router when the active router fails">
+<rect class="box" x="10" y="130" width="130" height="60" rx="4"/><text x="75" y="156" text-anchor="middle" class="t-b">Hosts</text><text x="75" y="174" text-anchor="middle" class="t-s">gateway = 10.0.0.1 (VIP)</text>
+<rect class="boxw" x="250" y="130" width="100" height="60" rx="4"/><text x="300" y="165" text-anchor="middle" class="t-b">Switch</text>
+<rect class="boxg" x="470" y="30" width="170" height="80" rx="4"/><text x="555" y="55" text-anchor="middle" class="t-b">Router 1 — ACTIVE</text><text x="555" y="73" text-anchor="middle" class="t-s">real IP 10.0.0.2</text><text x="555" y="91" text-anchor="middle" class="t-g">owns VIP 10.0.0.1</text>
+<rect class="boxa" x="470" y="210" width="170" height="80" rx="4"/><text x="555" y="235" text-anchor="middle" class="t-b">Router 2 — STANDBY</text><text x="555" y="253" text-anchor="middle" class="t-s">real IP 10.0.0.3</text><text x="555" y="271" text-anchor="middle" class="t-s">takes VIP if R1 fails</text>
+<rect class="boxg" x="690" y="130" width="80" height="60" rx="4"/><text x="730" y="165" text-anchor="middle" class="t-b">WAN</text>
+<path class="ln" d="M140 160 L250 160 M350 150 L470 80 M350 175 L470 240 M640 70 L690 145 M640 250 L690 175"/>
+<path class="lnw dash" d="M555 110 L555 210"/><text x="565" y="165" class="t-w" style="font-size:11px">hello messages</text>
+</svg>
+<figcaption>Hosts always use the VIP. On failure the VIP "moves" to the other router.</figcaption>
+</figure>
+<table>
+<tr><th>Protocol</th><th>Standard</th><th>Notes</th></tr>
+<tr><td><strong>HSRP</strong> — Hot Standby Router Protocol</td><td>Cisco proprietary</td><td>One active, one standby; multicast 224.0.0.2 (v1) / 224.0.0.102 (v2)</td></tr>
+<tr><td><strong>VRRP</strong> — Virtual Router Redundancy Protocol</td><td>Open (RFC 5798)</td><td>Master and backup(s); IP protocol 112, multicast 224.0.0.18</td></tr>
+<tr><td><strong>GLBP</strong> — Gateway Load Balancing Protocol</td><td>Cisco proprietary</td><td>Also load-balances across several gateways</td></tr>
+</table>
+<p>More redundancy topics are on the <a href="32-redundancy.html">Network Redundancy</a> page.</p>
+
+<h2>Sub-interfaces: "router on a stick"</h2>
+<p>A single physical interface can be divided into multiple <strong>sub-interfaces</strong>, each acting like its own logical interface with its own IP address, mask and routing behaviour. This is most useful on a <strong>trunk</strong> carrying several VLANs (see <a href="29-vlans-trunking.html">VLANs and Trunking</a>): one sub-interface per VLAN, so the router can route between VLANs through one cable.</p>
+<figure>
+<svg viewBox="0 0 780 290" role="img" aria-label="Router with one physical interface divided into three sub-interfaces for VLANs 10, 20, 100">
+<rect class="box" x="10" y="20" width="110" height="36" rx="3" style="stroke:#e57373"/><text x="65" y="43" text-anchor="middle" class="t-s">PC – VLAN 10</text>
+<rect class="box" x="10" y="80" width="110" height="36" rx="3" style="stroke:#8fd19e"/><text x="65" y="103" text-anchor="middle" class="t-s">PC – VLAN 20</text>
+<rect class="box" x="10" y="140" width="110" height="36" rx="3" style="stroke:#6cb4ee"/><text x="65" y="163" text-anchor="middle" class="t-s">PC – VLAN 100</text>
+<rect class="boxw" x="230" y="60" width="140" height="100" rx="4"/><text x="300" y="115" text-anchor="middle" class="t-b">Switch</text>
+<path class="ln" d="M120 38 L230 80 M120 98 L230 105 M120 158 L230 135"/>
+<path class="lnw" d="M370 110 L520 110" style="stroke-width:5"/><text x="445" y="100" text-anchor="middle" class="t-w" style="font-size:11px">802.1Q trunk (one cable)</text>
+<rect class="boxa" x="520" y="30" width="250" height="200" rx="5"/><text x="645" y="52" text-anchor="middle" class="t-b">Router: physical Gi0/0</text>
+<rect class="box" x="540" y="70" width="210" height="40" rx="3" style="stroke:#e57373"/><text x="645" y="87" text-anchor="middle" class="t-s">Gi0/0.10  dot1q 10</text><text x="645" y="101" text-anchor="middle" class="t-s">10.0.10.1/24</text>
+<rect class="box" x="540" y="120" width="210" height="40" rx="3" style="stroke:#8fd19e"/><text x="645" y="137" text-anchor="middle" class="t-s">Gi0/0.20  dot1q 20</text><text x="645" y="151" text-anchor="middle" class="t-s">10.0.20.1/24</text>
+<rect class="box" x="540" y="170" width="210" height="40" rx="3" style="stroke:#6cb4ee"/><text x="645" y="187" text-anchor="middle" class="t-s">Gi0/0.100  dot1q 100</text><text x="645" y="201" text-anchor="middle" class="t-s">10.0.100.1/24</text>
+</svg>
+<figcaption>Each sub-interface is the default gateway for one VLAN.</figcaption>
+</figure>
+<pre><code>interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 10.0.10.1 255.255.255.0
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 10.0.20.1 255.255.255.0</code></pre>
+<p>All inter-VLAN traffic crosses that single physical link twice, so it can become a bottleneck; a Layer 3 switch with SVIs avoids this.</p>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li><strong>Longest-prefix match is how VPC route tables work.</strong> A route <code>10.0.0.0/16 → local</code> always beats <code>0.0.0.0/0 → igw</code>. If two routes have the same prefix, clouds use their own priority rules (e.g. AWS prefers local, then static before propagated BGP routes; with VPN BGP versus static, static wins).</li>
+<li>Cloud VPN and Direct Connect/ExpressRoute exchange routes using <strong>BGP</strong>. You control which path is preferred by AS-path prepending, local preference or MED — AD and metric ideas in practice. Always advertise more specific prefixes for the preferred path.</li>
+<li>Hosts and containers have routing tables: <code>ip route</code>, <code>route print</code>. Docker and Kubernetes add routes for container and pod networks; a wrong route to <code>172.17.0.0/16</code> (Docker's default bridge) can clash with real corporate networks.</li>
+<li><strong>Virtual IPs everywhere:</strong> cloud load balancers, Kubernetes Service ClusterIPs, keepalived/VRRP on Linux servers, AWS Elastic IPs and floating IPs in other clouds, managed database endpoints that move to a standby on failover.</li>
+<li>In public clouds you don't run HSRP/VRRP — the provider's virtual router is already redundant — but you use <strong>multiple AZs, multiple NAT gateways and multiple VPN tunnels</strong> for the same purpose.</li>
+</ul></div>
+
+<h2>Quick revision summary</h2>
+<ul>
+<li>Routing table entry: code, prefix/length, [AD/metric], next hop, age, exit interface.</li>
+<li>Selection: (1) longest prefix match, (2) lowest administrative distance (connected 0, static 1, eBGP 20, EIGRP 90, OSPF 110, RIP 120), (3) lowest metric within the same protocol.</li>
+<li>Metrics are protocol-specific: RIP hops, OSPF cost, EIGRP bandwidth+delay, BGP attributes/policy.</li>
+<li>FHRP (HSRP, VRRP, GLBP) gives hosts a virtual-IP default gateway that fails over between routers.</li>
+<li>Sub-interfaces split one physical interface (trunk) into logical interfaces, one per VLAN.</li>
+</ul>
+
+<h2>Important terminology</h2>
+<dl class="terms">
+<dt>Administrative distance</dt><dd>Trustworthiness ranking of the route's source.</dd>
+<dt>Metric</dt><dd>A protocol's internal measure of path cost.</dd>
+<dt>Longest prefix match</dt><dd>Choose the matching route with the longest mask.</dd>
+<dt>FHRP</dt><dd>First Hop Redundancy Protocol.</dd>
+<dt>VIP</dt><dd>Virtual IP used as the gateway address.</dd>
+<dt>Sub-interface</dt><dd>Logical interface created on a physical interface.</dd>
+<dt>Link-state / distance-vector</dt><dd>Two families of dynamic routing algorithm.</dd>
+</dl>
+
+<h2>References and further reading</h2>
+<ul class="refs">
+<li>Cisco — <a href="https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/13753-25.html">What Is Administrative Distance?</a></li>
+<li>RFC 2328 (OSPF), RFC 5798 (VRRP), RFC 2453 (RIPv2), RFC 4271 (BGP).</li>
+<li>AWS — <a href="https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html">Route priority in route tables</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 30 — Routing Technologies.</li>
+</ul>

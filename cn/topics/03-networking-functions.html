@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Networking Functions: CDN, VPN, QoS and TTL — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 3 of 39</span><span><a href="02-networking-devices.html">‹ Prev</a> &nbsp; <a href="04-proxies-load-balancers.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 03 <span class="badge o">Professor Messer</span></div>
+<h1>Networking Functions: CDN, VPN, QoS and TTL</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 3</b>: Networking Functions <span class="badge">Objective 1.2</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">Content Delivery Network (CDN)</a></li><li><a href="#s2">VPN concentrators</a></li><li><a href="#s3">Quality of Service (QoS)</a></li><li><a href="#s4">Time To Live (TTL)</a></li><li><a href="#s5">Quick revision summary</a></li><li><a href="#s6">Important terminology</a></li><li><a href="#s7">References and further reading</a></li></ol></nav>
+<p>Besides moving packets, networks perform several special-purpose functions: delivering content quickly to users worldwide, encrypting traffic across untrusted networks, prioritising important traffic, and preventing tasks from running forever. This page covers four of them: <strong>CDN, VPN concentrators, QoS and TTL</strong>.</p>
+
+<h2 id="s1">Content Delivery Network (CDN)</h2>
+<h3>What and why</h3>
+<p>Data takes time to cross the planet. If your web server is in Europe, every visitor in North America or Asia pays the cost of that distance (latency). A <strong>CDN</strong> is a geographically distributed set of servers that <strong>cache</strong> your content close to users. Users fetch content from the nearest CDN location (an <em>edge</em> or <em>point of presence</em>) instead of the central origin server.</p>
+<h3>How it works</h3>
+<p>The first user near a CDN edge requests a file. The edge does not have it (a <em>cache miss</em>), fetches it from the <strong>origin</strong>, stores it and returns it. The next nearby user receives it directly from the edge (a <em>cache hit</em>). Cache duration is controlled by a TTL (more below) and HTTP headers such as <code>Cache-Control</code>.</p>
+<figure>
+<svg viewBox="0 0 760 260" role="img" aria-label="CDN: users reach nearby edge servers, which fetch from the origin on a miss">
+<rect class="boxa" x="300" y="20" width="160" height="50" rx="4"/><text x="380" y="42" text-anchor="middle" class="t-b">Origin server</text><text x="380" y="58" text-anchor="middle" class="t-s">e.g. Europe</text>
+<rect class="boxg" x="40" y="150" width="150" height="46" rx="4"/><text x="115" y="170" text-anchor="middle" class="t-b">Edge – N. America</text><text x="115" y="186" text-anchor="middle" class="t-s">cache</text>
+<rect class="boxg" x="305" y="150" width="150" height="46" rx="4"/><text x="380" y="170" text-anchor="middle" class="t-b">Edge – Europe</text><text x="380" y="186" text-anchor="middle" class="t-s">cache</text>
+<rect class="boxg" x="570" y="150" width="150" height="46" rx="4"/><text x="645" y="170" text-anchor="middle" class="t-b">Edge – Asia</text><text x="645" y="186" text-anchor="middle" class="t-s">cache</text>
+<path class="ln dash" d="M340 70 L130 150 M380 70 L380 150 M420 70 L630 150"/>
+<text class="t-s" x="130" y="108">cache miss only</text>
+<text x="115" y="235" text-anchor="middle" class="t-s">Users near N. America</text><text x="380" y="235" text-anchor="middle" class="t-s">Users in Europe</text><text x="645" y="235" text-anchor="middle" class="t-s">Users in Asia</text>
+<path class="lng" d="M115 215 L115 196 M380 215 L380 196 M645 215 L645 196"/>
+</svg>
+<figcaption>Users talk to the nearest edge. The origin is contacted only when the edge does not have the content.</figcaption>
+</figure>
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span><p>Amazon CloudFront, Cloudflare, Akamai, Azure Front Door and Google Cloud CDN are CDNs. Typical practice: put static assets (images, JS, CSS, downloads) behind a CDN, keep the origin in a private network, and <strong>invalidate</strong> the cache after a deployment. A CDN also absorbs traffic spikes and DDoS attacks.</p></div>
+
+<h2 id="s2">VPN concentrators</h2>
+<p>A <strong>VPN</strong> (virtual private network) lets you connect to a remote network with all your data encrypted, even across an insecure network like the Internet. The central connection point that all remote users connect to is a <strong>VPN concentrator</strong> (also called a head-end device).</p>
+<ul>
+<li><strong>Purpose-built hardware</strong> does high-speed encryption/decryption for hundreds or thousands of simultaneous users. Very commonly the concentrator function is built into a <strong>next-generation firewall</strong>.</li>
+<li><strong>Software concentrators</strong> run on a normal operating system and suit smaller networks.</li>
+<li><strong>Clients:</strong> a vendor's own client software, or the generic VPN client built into Windows, macOS and Linux.</li>
+</ul>
+<p>The full details (IPsec, TLS VPNs, site-to-site, split tunnelling) are on the <a href="20-vpn.html">VPN page</a>.</p>
+
+<h2 id="s3">Quality of Service (QoS)</h2>
+<h3>What and why</h3>
+<p>A network has finite bandwidth, and not all traffic is equally important. A live voice or video call needs low delay and steady delivery; a large file transfer does not mind waiting. <strong>Quality of Service</strong> (also called <strong>traffic shaping</strong> or <strong>packet shaping</strong>) lets administrators give priority to some applications and limit others, usually by bandwidth or data rate.</p>
+<h3>How it works</h3>
+<p>Traffic is <strong>classified</strong> (by application, port, IP address or a marking in the packet header such as DSCP), then placed into queues. Devices send high-priority queues first and may <strong>limit</strong> or <strong>drop</strong> low-priority traffic when the link is busy. QoS is configured on routers, switches, firewalls and load balancers; many have a built-in list of known applications that you can extend.</p>
+<table>
+<tr><th>Traffic type</th><th>Sensitive to</th><th>Typical priority</th></tr>
+<tr><td>VoIP, video conferencing</td><td>Delay, jitter, loss</td><td>High</td></tr>
+<tr><td>Interactive (SSH, web apps)</td><td>Delay</td><td>Medium</td></tr>
+<tr><td>Bulk transfer, backups, updates</td><td>Throughput only</td><td>Low</td></tr>
+</table>
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span><p>QoS matters mostly on-premises and on WAN links. In the cloud, similar ideas appear as rate limiting, throttling in API gateways, and instance bandwidth limits; Kubernetes can use traffic-control plug-ins for bandwidth limits.</p></div>
+
+<h2 id="s4">Time To Live (TTL)</h2>
+<h3>The idea</h3>
+<p>Automated systems can repeat the same task forever. To prevent this, protocols include a <strong>time to live</strong>: a counter that eventually reaches zero, after which the data or task is discarded. The <em>unit</em> depends on the protocol, so always check what a TTL measures.</p>
+
+<h3>TTL in IP: counting hops</h3>
+<p>Every IPv4 packet carries a TTL field (called <em>Hop Limit</em> in IPv6). Each router that handles the packet <strong>decreases the TTL by 1</strong>. If it reaches <strong>0</strong>, the router discards the packet (and sends an ICMP "Time Exceeded" message back to the sender). This ends <strong>routing loops</strong>.</p>
+<figure>
+<svg viewBox="0 0 760 200" role="img" aria-label="A routing loop between two routers ended by TTL expiry">
+<rect class="box" x="30" y="70" width="100" height="44" rx="4"/><text x="80" y="97" text-anchor="middle">Sender</text>
+<rect class="boxa" x="260" y="30" width="120" height="44" rx="4"/><text x="320" y="50" text-anchor="middle" class="t-b">Router 1</text><text x="320" y="66" text-anchor="middle" class="t-s">next hop → R2</text>
+<rect class="boxa" x="520" y="30" width="120" height="44" rx="4"/><text x="580" y="50" text-anchor="middle" class="t-b">Router 2</text><text x="580" y="66" text-anchor="middle" class="t-s">next hop → R1 (mistake)</text>
+<path class="lnw" d="M130 92 L260 60"/>
+<path class="lnw" d="M380 44 L520 44"/><path class="lnw" d="M520 62 L380 62"/>
+<text x="450" y="38" text-anchor="middle" class="t-s">TTL 62</text><text x="450" y="80" text-anchor="middle" class="t-s">TTL 61 … 60 … 59</text>
+<text x="320" y="150" class="t-r" style="font-size:12px">When TTL reaches 0 the packet is dropped and the loop ends.</text>
+<text x="320" y="170" class="t-s">A traceroute through this loop would show R1, R2, R1, R2 … repeating.</text>
+</svg>
+<figcaption>Without TTL, a packet in a loop would circulate forever. A static route mistake is a classic cause.</figcaption>
+</figure>
+<p><strong>Default starting values:</strong> Linux and macOS usually start at <strong>64</strong>; Windows at <strong>128</strong>. Internet paths are typically 12–16 hops, so there is plenty of room. In a packet capture, a TTL of 58 means the packet can cross 58 more routers; subtracting from a likely start (64) suggests it has travelled about 6 hops so far.</p>
+<p><strong>Traceroute</strong> exploits this: it sends packets with TTL 1, 2, 3… and records which router returns each "Time Exceeded" message, revealing the path.</p>
+
+<h3>TTL in DNS: counting seconds</h3>
+<p>In DNS the TTL is a number of <strong>seconds</strong> for which a resolved answer may be cached. Running <code>dig www.example.com</code> shows lines such as:</p>
+<pre><code>www.example.com.   300   IN   A   203.0.113.10</code></pre>
+<p>The <code>300</code> means "cache this for 300 seconds (5 minutes)". After that the local cache removes the entry and the next lookup asks DNS again. For an administrator this is a trade-off: a <strong>low TTL</strong> means address changes take effect quickly (useful before a migration or for failover) but creates more DNS queries; a <strong>high TTL</strong> reduces queries but changes propagate slowly.</p>
+
+<h3>Other TTLs</h3>
+<p>Caches (CDN, proxy, browser) use TTLs to expire stored content; ARP and DHCP entries have lifetimes; Kubernetes Jobs, Redis keys and cloud object lifecycle rules also use TTL-like settings.</p>
+
+<table>
+<tr><th>Where</th><th>Unit</th><th>What happens at zero</th></tr>
+<tr><td>IP packet</td><td>Router hops</td><td>Packet dropped; ICMP Time Exceeded sent</td></tr>
+<tr><td>DNS record</td><td>Seconds</td><td>Cached answer expires; resolver asks again</td></tr>
+<tr><td>CDN / HTTP cache</td><td>Seconds</td><td>Content re-fetched from origin</td></tr>
+</table>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span><p>Before a DNS cutover (for example moving a service to a new load balancer), lower the record TTL a day ahead so clients pick up the change within minutes. If traffic mysteriously still reaches the old server after a change, a cached record with a long TTL is a prime suspect.</p></div>
+
+<h2 id="s5">Quick revision summary</h2>
+<ul>
+<li>CDN caches content at edge locations near users: faster and cheaper for the origin.</li>
+<li>VPN concentrator = central device terminating many encrypted tunnels; often inside an NGFW.</li>
+<li>QoS classifies and prioritises traffic; voice/video above bulk transfers.</li>
+<li>IP TTL: hops, decremented by each router, packet dropped at 0; Linux/macOS 64, Windows 128.</li>
+<li>DNS TTL: seconds of caching; lower it before planned changes.</li>
+</ul>
+
+<h2 id="s6">Important terminology</h2>
+<dl class="terms">
+<dt>Origin</dt><dd>The real server that holds the content a CDN caches.</dd>
+<dt>Edge / PoP</dt><dd>A CDN location close to users.</dd>
+<dt>Jitter</dt><dd>Variation in packet delay; harmful to voice/video.</dd>
+<dt>Routing loop</dt><dd>Packets circulate between routers because of inconsistent routes.</dd>
+<dt>Hop</dt><dd>Passage through one router.</dd>
+</dl>
+
+<h2 id="s7">References and further reading</h2>
+<ul class="refs">
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/cdn/what-is-a-cdn/">What is a CDN?</a></li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/dns/glossary/dns-ttl/">DNS TTL</a></li>
+<li>RFC 791 — Internet Protocol (TTL field). RFC 2474 — Differentiated Services (DSCP).</li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 3 — Networking Functions.</li>
+</ul>
+
+<div class="pager"><a href="02-networking-devices.html"><small>← Previous topic</small>Networking Devices</a><a class="next" href="04-proxies-load-balancers.html"><small>Next topic →</small>Reverse Proxies and Load Balancers</a></div>
+</main></body></html>

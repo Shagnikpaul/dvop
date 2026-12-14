@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troubleshooting Tools and Command-Line Utilities — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 22 of 39</span><span><a href="21-troubleshooting.html">‹ Prev</a> &nbsp; <a href="23-linux-network-troubleshooting.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 22 <span class="badge o">Professor Messer</span></div>
+<h1>Troubleshooting Tools and Command-Line Utilities</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 24</b>: Software Tools <span class="badge">Objective 5.5</span>; <b>Video 25</b>: Command Line Tools <span class="badge">Objective 5.5</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">Software tools</a></li><li><a href="#s2">Command-line utilities</a></li><li><a href="#s3">Which tool for which question?</a></li><li><a href="#s4">Quick revision summary</a></li><li><a href="#s5">Important terminology</a></li><li><a href="#s6">References and further reading</a></li></ol></nav>
+<p>"The network is slow" is rarely the whole story. Tools let you find <em>which</em> part of a conversation performs badly. This page covers the software tools from Video 24 (protocol analysers, Nmap, CDP/LLDP, speed tests) and the command-line utilities from Video 25 (ping, traceroute, nslookup/dig, tcpdump, netstat, ipconfig/ifconfig, arp). The Linux-focused companion page is <a href="23-linux-network-troubleshooting.html">Linux Network Troubleshooting for DevOps</a>.</p>
+
+<h2 id="s1">Software tools</h2>
+<h3>Protocol analysers (Wireshark)</h3>
+<p>A <strong>protocol analyser</strong> (packet sniffer) captures frames from a wired or wireless network and presents them in readable form: who sent what, with which protocol, and what each field contains. Capture may be built into a switch, router or firewall (you save a file and open it elsewhere), or you can capture on a PC. <strong>Wireshark</strong> is the standard viewer, with deep protocol decoding. Some organisations record <em>all</em> packets to disk for later forensic analysis. See <a href="24-wireshark.html">Packet Analysis with Wireshark and tcpdump</a>.</p>
+
+<h3>Nmap (Network Mapper)</h3>
+<p><strong>Nmap</strong> is an <em>active</em> scanner: it sends probes to a target and interprets the replies. It can find:</p>
+<ul>
+<li>which hosts are alive in an address range (host discovery — even on the local subnet using Layer 2 ARP, which makes it hard for a rogue device to hide);</li>
+<li><strong>open ports</strong> on each host;</li>
+<li>the <strong>service</strong> and version behind each open port, and the <strong>operating system</strong>, without logging in;</li>
+<li>custom checks through its scripting engine (NSE).</li>
+</ul>
+<pre><code>nmap 10.1.10.222                 <span class="c"># top 1000 TCP ports on one host</span>
+nmap -sV -O 10.1.10.222          <span class="c"># detect service versions and OS</span>
+nmap -sn 10.1.10.0/24            <span class="c"># ping sweep: which hosts are up</span>
+nmap -p 22,80,443 -sV host       <span class="c"># specific ports</span>
+nmap -sU -p 53,123 host          <span class="c"># UDP scan</span>
+
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+443/tcp  open  https
+548/tcp  open  afp
+2049/tcp open  nfs</code></pre>
+<p>Use it to find <em>unexpected</em> open ports (a service you didn't plan to expose) and unknown devices. <strong>Only scan networks you own or are authorised to test</strong>: scanning others' systems may be illegal and cloud providers have policies about it.</p>
+
+<h3>CDP and LLDP — neighbour discovery</h3>
+<p>Looking at a switch rack you can't tell what is plugged into each port. Switches advertise themselves to directly connected neighbours:</p>
+<table>
+<tr><th>Protocol</th><th>Type</th><th>What it tells you</th></tr>
+<tr><td><strong>CDP</strong> (Cisco Discovery Protocol)</td><td>Cisco proprietary</td><td>Neighbour name, model, IP address, port/interface, software version, native VLAN</td></tr>
+<tr><td><strong>LLDP</strong> (Link Layer Discovery Protocol, IEEE 802.1AB)</td><td>Vendor-neutral</td><td>System name, port ID and MAC, capabilities, VLAN ID, PoE details</td></tr>
+</table>
+<p>In the video's captures, CDP shows an interface address of 10.1.10.251 on GigabitEthernet 2 and its native VLAN; LLDP from switch "Studio 328" shows the port and VLAN 10. You can read these with a packet capture, or on Cisco devices with <code>show cdp neighbors detail</code> / <code>show lldp neighbors</code>. On Linux: <code>lldpctl</code> (lldpd package). Leave them off on ports facing untrusted users, because they reveal your topology.</p>
+
+<h3>Speed tests</h3>
+<p>Speed-test sites send data to measure download and upload throughput of your Internet link. Run one before and after a change, and at different times of day (off-hours versus busy hours). Not all test servers are equal: a distant or overloaded server gives misleading results; your ISP's own test site is often most accurate. Alternatives: fast.com, speedtest.net, speedof.me, testmy.net. For internal links use <strong>iperf3</strong>:</p>
+<pre><code>iperf3 -s                       <span class="c"># on the server</span>
+iperf3 -c 10.0.1.20 -t 10       <span class="c"># on the client: TCP throughput for 10 s</span>
+iperf3 -c 10.0.1.20 -u -b 100M  <span class="c"># UDP test: also reports jitter and loss</span></code></pre>
+
+<h2 id="s2">Command-line utilities</h2>
+
+<h3>ping — is it reachable?</h3>
+<p><code>ping</code> sends ICMP Echo Requests and expects Echo Replies. It works the same on Windows, macOS and Linux. Typically the first command you run.</p>
+<pre><code>$ ping 1.1.1.1
+64 bytes from 1.1.1.1: icmp_seq=1 ttl=57 time=9.8 ms
+64 bytes from 1.1.1.1: icmp_seq=2 ttl=57 time=9.5 ms
+^C
+--- 1.1.1.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss
+rtt min/avg/max/mdev = 9.5/9.6/9.8/0.1 ms</code></pre>
+<ul>
+<li><strong>icmp_seq</strong> — sequence number; gaps mean lost packets.</li>
+<li><strong>ttl</strong> — remaining hop count of the reply (hints at hop distance).</li>
+<li><strong>time</strong> — round-trip time (latency).</li>
+<li><em>Request timed out</em> / no reply — host down, route missing, or ICMP filtered. Ping is a hint, not proof: many hosts block it.</li>
+<li>Windows pings 4 times by default (<code>-t</code> for continuous); Linux/macOS run until Ctrl+C. Useful options: <code>-c 5</code> (count), <code>-s</code> (size), <code>-M do</code> (don't fragment, Linux), <code>-4 / -6</code>.</li>
+</ul>
+
+<h3>traceroute / tracert — which path?</h3>
+<p><code>traceroute</code> (Linux/macOS) and <code>tracert</code> (Windows) map every router between you and the destination. It sends packets with <strong>TTL = 1, then 2, 3 …</strong>; each router that decrements the TTL to 0 returns an <strong>ICMP Time Exceeded</strong> message revealing its address. Each hop is probed three times, giving three round-trip times.</p>
+<figure>
+<svg viewBox="0 0 780 260" role="img" aria-label="Traceroute with increasing TTL values">
+<rect class="box" x="10" y="100" width="100" height="44" rx="4"/><text x="60" y="127" text-anchor="middle" class="t-b">Sam</text>
+<rect class="boxa" x="190" y="100" width="100" height="44" rx="4"/><text x="240" y="127" text-anchor="middle" class="t-s">Router 1</text>
+<rect class="boxa" x="360" y="100" width="100" height="44" rx="4"/><text x="410" y="127" text-anchor="middle" class="t-s">Router 2</text>
+<rect class="boxa" x="530" y="100" width="100" height="44" rx="4"/><text x="580" y="127" text-anchor="middle" class="t-s">Router 3</text>
+<rect class="boxg" x="680" y="100" width="90" height="44" rx="4"/><text x="725" y="127" text-anchor="middle" class="t-b">Jack</text>
+<path class="ln" d="M110 122 L190 122 M290 122 L360 122 M460 122 L530 122 M630 122 L680 122"/>
+<text x="150" y="85" text-anchor="middle" class="t-w" style="font-size:11px">TTL=1 ✖ at R1</text>
+<text x="325" y="65" text-anchor="middle" class="t-w" style="font-size:11px">TTL=2 ✖ at R2</text>
+<text x="495" y="45" text-anchor="middle" class="t-w" style="font-size:11px">TTL=3 ✖ at R3</text>
+<text x="660" y="25" text-anchor="middle" class="t-g" style="font-size:11px">TTL=4 reaches destination</text>
+<text x="390" y="200" text-anchor="middle" class="t-s">Each ✖ returns "ICMP Time Exceeded" to Sam, naming the router.</text>
+<text x="390" y="222" text-anchor="middle" class="t-s">Windows tracert uses ICMP echo; Linux traceroute uses UDP by default (use -I for ICMP, -T for TCP).</text>
+</svg>
+<figcaption>TTL is raised one step at a time to discover each router in turn.</figcaption>
+</figure>
+<pre><code>$ traceroute 8.8.8.8
+ 1  10.1.10.1       1.8 ms   1.6 ms   1.7 ms
+ 2  96.120.58.137   9.2 ms   9.0 ms   9.4 ms
+ 3  *  *  *                                   <span class="c"># ICMP filtered or no reply</span>
+ ...
+10  8.8.8.8        14.1 ms  13.9 ms  14.2 ms</code></pre>
+<p>An asterisk (<code>*</code>) means no response — often a firewall filtering ICMP, not necessarily a failure (if later hops respond, the path works). Save a trace when everything works; comparing it with a trace taken during a problem shows where the path changes or stops. Related tools: <code>mtr</code> (continuous traceroute + loss per hop) and Windows <code>pathping</code>.</p>
+
+<h3>nslookup and dig — DNS queries</h3>
+<p>Both ask a DNS server for records (A, CNAME, MX, TXT, NS…). <code>nslookup</code> comes with Windows, Linux and macOS but is considered deprecated; <code>dig</code> (from BIND; native on Linux/macOS) is preferred. Same data, different format; the video shows three A records (104.22.73.108, 104.22.72.108, 172.67.41.114) for the same name — redundancy.</p>
+<pre><code>nslookup www.example.com
+nslookup -type=mx example.com 8.8.8.8
+dig www.example.com
+dig www.example.com +short
+dig MX example.com
+dig @1.1.1.1 www.example.com        <span class="c"># choose the resolver</span>
+dig -x 104.22.72.108                 <span class="c"># reverse lookup</span>
+dig +trace www.example.com           <span class="c"># follow delegation from the root</span></code></pre>
+<p>See <a href="18-dns.html">DNS</a> for how to read the output (answer section, TTL, status NOERROR/NXDOMAIN).</p>
+
+<h3>tcpdump — packet capture on the command line</h3>
+<p><code>tcpdump</code> (Linux/macOS; WinDump on Windows) captures packets and prints them or saves them in <strong>pcap</strong> format, which Wireshark opens. It is ideal on servers with no GUI.</p>
+<pre><code>sudo tcpdump -i eth0                          <span class="c"># everything on eth0</span>
+sudo tcpdump -i eth0 -nn port 53              <span class="c"># DNS only, no name/port resolution</span>
+sudo tcpdump -i any host 10.0.1.20 and tcp port 443
+sudo tcpdump -i eth0 -w capture.pcap -c 1000  <span class="c"># save 1000 packets for Wireshark</span></code></pre>
+
+<h3>netstat (and ss) — connections and listening ports</h3>
+<p><code>netstat</code> shows network statistics: who you are talking to and who is talking to you. Common options: <code>-a</code> (all connections and listening ports), <code>-n</code> (numeric addresses and ports — no DNS lookups), <code>-b</code> (Windows: the executable that owns each connection, needs administrator rights), <code>-o</code> (Windows: process ID), <code>-r</code> (routing table), <code>-s</code> (protocol statistics). States include <code>LISTENING</code>, <code>ESTABLISHED</code>, <code>TIME_WAIT</code>, <code>CLOSE_WAIT</code>. On modern Linux use <code>ss</code>:</p>
+<pre><code>netstat -ano                 <span class="c"># Windows: all, numeric, with PIDs</span>
+netstat -b                   <span class="c"># Windows: show owning executable</span>
+ss -tulpn                    <span class="c"># Linux: TCP/UDP listeners with processes</span>
+ss -tn state established     <span class="c"># Linux: active TCP connections</span></code></pre>
+<p>Typical uses: confirm a service is listening, find which program uses a port, or spot unexpected outbound connections (possible malware).</p>
+
+<h3>ipconfig / ifconfig / ip — local configuration</h3>
+<table>
+<tr><th>OS</th><th>Basic</th><th>Detailed</th></tr>
+<tr><td>Windows</td><td><code>ipconfig</code></td><td><code>ipconfig /all</code> (MAC, DHCP server, lease times, DNS servers), <code>/release</code>, <code>/renew</code>, <code>/flushdns</code></td></tr>
+<tr><td>Linux</td><td><code>ip addr</code> (modern), <code>ifconfig</code> (legacy)</td><td><code>ip route</code>, <code>ip link</code>, <code>resolvectl status</code></td></tr>
+<tr><td>macOS</td><td><code>ifconfig en0</code></td><td><code>networksetup -getinfo Wi-Fi</code>, <code>scutil --dns</code></td></tr>
+</table>
+<p>This tells you your IP, mask, gateway, MAC and DNS settings — the first facts to check on any machine. Then ping the gateway.</p>
+
+<h3>arp — IP-to-MAC mappings</h3>
+<p>On a local network devices need the <strong>MAC address</strong> of the next hop. The <strong>Address Resolution Protocol (ARP)</strong> asks "who has 10.1.10.234?" in a broadcast, and the owner replies with its MAC address. Each machine keeps the results in its <strong>ARP cache</strong>.</p>
+<figure>
+<svg viewBox="0 0 780 250" role="img" aria-label="ARP request broadcast and unicast reply">
+<rect class="boxa" x="10" y="80" width="150" height="60" rx="4"/><text x="85" y="105" text-anchor="middle" class="t-b">Host A</text><text x="85" y="123" text-anchor="middle" class="t-s">10.1.10.102</text>
+<rect class="boxw" x="320" y="80" width="130" height="60" rx="4"/><text x="385" y="115" text-anchor="middle" class="t-b">Switch</text>
+<rect class="box" x="620" y="20" width="150" height="50" rx="4"/><text x="695" y="40" text-anchor="middle" class="t-s">Host C 10.1.10.50</text><text x="695" y="57" text-anchor="middle" class="t-s">(ignores)</text>
+<rect class="boxg" x="620" y="150" width="150" height="60" rx="4"/><text x="695" y="173" text-anchor="middle" class="t-b">Host B 10.1.10.234</text><text x="695" y="191" text-anchor="middle" class="t-s">MAC aa:bb:cc:dd:ee:01</text>
+<path class="lna" d="M160 100 L320 100"/><path class="lna" d="M450 95 L620 50"/><path class="lna" d="M450 110 L620 170"/>
+<text x="240" y="92" text-anchor="middle" class="t-a" style="font-size:11px">ARP request (broadcast)</text><text x="240" y="125" text-anchor="middle" class="t-s" style="font-size:11px">"Who has 10.1.10.234?"</text>
+<path class="lng" d="M620 195 L450 120" /><path class="lng" d="M320 125 L160 130"/>
+<text x="520" y="215" text-anchor="middle" class="t-g" style="font-size:11px">ARP reply (unicast): "10.1.10.234 is at aa:bb:cc:dd:ee:01"</text>
+</svg>
+<figcaption>ARP: a broadcast question, a unicast answer. The result is cached.</figcaption>
+</figure>
+<pre><code>arp -a                    <span class="c"># Windows, Linux, macOS: show the ARP cache</span>
+ip neigh                  <span class="c"># Linux (modern)</span>
+ping 10.1.10.234 &amp;&amp; arp -a   <span class="c"># entry for .234 now appears, with its MAC</span></code></pre>
+<p>Use the MAC address to find the switch port: <code>show mac address-table address aabb.ccdd.ee01</code> (see <a href="39-switching-device-commands.html">Switching Issues and Device Commands</a>). ARP has no authentication, so attackers can <strong>spoof</strong> replies ("ARP poisoning"); switches defend with Dynamic ARP Inspection. IPv6 replaces ARP with NDP.</p>
+
+<h2 id="s3">Which tool for which question?</h2>
+<table>
+<tr><th>Question</th><th>Tool</th></tr>
+<tr><td>Is the host reachable?</td><td>ping</td></tr>
+<tr><td>Where does the path break / which hop is slow?</td><td>traceroute, mtr</td></tr>
+<tr><td>Does the name resolve and to what?</td><td>dig, nslookup</td></tr>
+<tr><td>What are my IP, gateway, DNS?</td><td>ipconfig /all, ip addr</td></tr>
+<tr><td>Which MAC belongs to this IP?</td><td>arp -a, ip neigh</td></tr>
+<tr><td>Is anything listening on the port? Who is connected?</td><td>ss, netstat, nmap, nc</td></tr>
+<tr><td>What exactly is on the wire?</td><td>tcpdump, Wireshark</td></tr>
+<tr><td>What is plugged into this port?</td><td>CDP / LLDP</td></tr>
+<tr><td>How fast is the link?</td><td>speed test, iperf3</td></tr>
+</table>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>Run these from <em>inside</em> the failing environment: an SSH or SSM session on the instance, <code>kubectl exec</code> into a pod, or an ephemeral debug container (<code>kubectl debug</code>, an image such as <code>nicolaka/netshoot</code> bundles ping, dig, curl, tcpdump, nmap, iperf3, ss, mtr).</li>
+<li>"Works from my laptop, fails from the server" is nearly always about routes, security groups, DNS or egress firewalls — compare <code>dig</code>, <code>curl -v</code> and <code>traceroute</code> from both places.</li>
+<li>Cloud providers add their own tools: VPC Flow Logs, Reachability Analyzer (AWS), Network Watcher (Azure), Connectivity Tests (GCP) — they show whether a packet was accepted or rejected by a rule without capturing it.</li>
+<li>Don't port-scan production or other people's networks without permission; use the provider's penetration-testing policy.</li>
+</ul></div>
+
+<h2 id="s4">Quick revision summary</h2>
+<ul>
+<li>Protocol analyser = Wireshark/tcpdump; Nmap = active scan for hosts, open ports, services, OS; CDP (Cisco) and LLDP (open) = neighbour info; speed tests measure throughput.</li>
+<li>ping = ICMP echo, reachability + RTT; traceroute/tracert = ICMP Time Exceeded via rising TTL; <code>*</code> = filtered/no reply.</li>
+<li>nslookup (deprecated) and dig query DNS; <code>dig -x</code> = reverse lookup.</li>
+<li>tcpdump captures to screen or .pcap; netstat (-a -n -b) / ss list connections; ipconfig /all, ip addr show configuration; arp -a shows IP→MAC cache.</li>
+</ul>
+
+<h2 id="s5">Important terminology</h2>
+<dl class="terms">
+<dt>pcap</dt><dd>Standard packet-capture file format.</dd>
+<dt>Active scan</dt><dd>Probing a target by sending packets (Nmap) as opposed to passively listening.</dd>
+<dt>ARP cache</dt><dd>Local table of IP-to-MAC mappings.</dd>
+<dt>Hop</dt><dd>One router on a path.</dd>
+<dt>RTT</dt><dd>Round-trip time.</dd>
+<dt>Throughput</dt><dd>Measured data rate actually achieved.</dd>
+</dl>
+
+<h2 id="s6">References and further reading</h2>
+<ul class="refs">
+<li>Nmap — <a href="https://nmap.org/book/man.html">Reference Guide</a></li>
+<li>Wireshark — <a href="https://www.wireshark.org/docs/">Documentation</a>; tcpdump — <a href="https://www.tcpdump.org/manpages/tcpdump.1.html">man page</a></li>
+<li>ISC BIND — <a href="https://bind9.readthedocs.io/en/latest/manpages.html">dig manual</a>; iperf3 — <a href="https://iperf.fr/iperf-doc.php">documentation</a></li>
+<li>IEEE 802.1AB (LLDP); RFC 826 (ARP); RFC 792 (ICMP).</li>
+<li>Professor Messer, CompTIA Network+ N10-009, Videos 24 and 25 — Software Tools; Command Line Tools.</li>
+</ul>
+
+<div class="pager"><a href="21-troubleshooting.html"><small>← Previous topic</small>Network Troubleshooting: Methodology and Common Issues</a><a class="next" href="23-linux-network-troubleshooting.html"><small>Next topic →</small>Linux Network Troubleshooting for DevOps</a></div>
+</main></body></html>

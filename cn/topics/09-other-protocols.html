@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICMP, GRE, IPsec and Other Useful Protocols — Computer Networking Notes</title>
+<link rel="stylesheet" href="../style.css"></head><body>
+<div class="topbar"><a href="../index.html">☰ Index</a><span class="mid">Topic 9 of 39</span><span><a href="08-common-ports.html">‹ Prev</a> &nbsp; <a href="10-network-communication.html">Next ›</a></span></div>
+<main>
+<div class="eyebrow">Topic 09 <span class="badge o">Professor Messer</span></div>
+<h1>ICMP, GRE, IPsec and Other Useful Protocols</h1>
+<div class="videos"><b>Professor Messer videos covered:</b> <b>Video 8</b>: Other Useful Protocols <span class="badge">Objective 1.4</span></div>
+<nav class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#s1">ICMP — Internet Control Message Protocol</a></li><li><a href="#s2">GRE — Generic Routing Encapsulation</a></li><li><a href="#s3">IPsec — Internet Protocol Security</a></li><li><a href="#s4">Quick revision summary</a></li><li><a href="#s5">Important terminology</a></li><li><a href="#s6">References and further reading</a></li></ol></nav>
+<p>Three important protocols are carried directly by IP and do <em>not</em> use TCP or UDP ports: <strong>ICMP</strong> (control and diagnostics), <strong>GRE</strong> (tunnelling) and the <strong>IPsec</strong> family (encryption: AH and ESP). Each is identified by a number in the IP header's <em>Protocol</em> field.</p>
+<table>
+<tr><th>IP protocol number</th><th>Protocol</th></tr>
+<tr><td>1</td><td>ICMP</td></tr><tr><td>6</td><td>TCP</td></tr><tr><td>17</td><td>UDP</td></tr><tr><td>47</td><td>GRE</td></tr><tr><td>50</td><td>ESP (IPsec)</td></tr><tr><td>51</td><td>AH (IPsec)</td></tr>
+</table>
+<p>This matters in firewalls and cloud security groups: "allow port 500" does not allow ESP, because ESP has no port. You must allow <em>protocol 50</em> (or the cloud's IPsec option).</p>
+
+<h2 id="s1">ICMP — Internet Control Message Protocol</h2>
+<h3>What and why</h3>
+<p>IP only moves packets; it has no way to say "that host is unreachable" or "your packet died in a loop". ICMP is IP's messaging companion for <strong>status and error reporting</strong>. It is like sending a text message to check whether someone is there. It is carried inside IP but does not use TCP or UDP, so it has no ports — only <em>type</em> and <em>code</em> numbers.</p>
+<h3>Common ICMP messages</h3>
+<table>
+<tr><th>Type</th><th>Name</th><th>Meaning / use</th></tr>
+<tr><td>8 / 0</td><td>Echo request / Echo reply</td><td>What <code>ping</code> sends and receives</td></tr>
+<tr><td>3</td><td>Destination unreachable</td><td>Network, host, port or protocol cannot be reached. Code 4 = "fragmentation needed" (used by Path MTU Discovery)</td></tr>
+<tr><td>11</td><td>Time exceeded</td><td>TTL reached zero; the basis of <code>traceroute</code></td></tr>
+<tr><td>5</td><td>Redirect</td><td>A better next hop exists (often disabled for security)</td></tr>
+</table>
+<figure>
+<svg viewBox="0 0 760 270" role="img" aria-label="Ping uses ICMP echo; traceroute uses TTL expiry">
+<text class="t-b" x="10" y="20">ping</text>
+<rect class="box" x="10" y="35" width="100" height="40" rx="3"/><text x="60" y="60" text-anchor="middle" class="t-s">Your PC</text>
+<rect class="box" x="600" y="35" width="130" height="40" rx="3"/><text x="665" y="60" text-anchor="middle" class="t-s">203.0.113.5</text>
+<path class="lna" d="M110 48 L600 48"/><path class="lng" d="M600 64 L110 64"/>
+<text x="355" y="42" text-anchor="middle" class="t-a">ICMP Echo Request (type 8)</text><text x="355" y="82" text-anchor="middle" class="t-g">ICMP Echo Reply (type 0)</text>
+<text class="t-b" x="10" y="130">traceroute</text>
+<rect class="box" x="10" y="145" width="100" height="40" rx="3"/><text x="60" y="170" text-anchor="middle" class="t-s">Your PC</text>
+<rect class="boxa" x="190" y="145" width="90" height="40" rx="3"/><text x="235" y="170" text-anchor="middle" class="t-s">Router 1</text>
+<rect class="boxa" x="340" y="145" width="90" height="40" rx="3"/><text x="385" y="170" text-anchor="middle" class="t-s">Router 2</text>
+<rect class="boxa" x="490" y="145" width="90" height="40" rx="3"/><text x="535" y="170" text-anchor="middle" class="t-s">Router 3</text>
+<rect class="box" x="640" y="145" width="100" height="40" rx="3"/><text x="690" y="170" text-anchor="middle" class="t-s">Destination</text>
+<path class="ln" d="M110 165 L190 165 M280 165 L340 165 M430 165 L490 165 M580 165 L640 165"/>
+<text x="235" y="205" text-anchor="middle" class="t-w">TTL=1 → expires → "Time Exceeded"</text>
+<text x="385" y="225" text-anchor="middle" class="t-w">TTL=2 → expires at Router 2</text>
+<text x="535" y="245" text-anchor="middle" class="t-w">TTL=3 → expires at Router 3 …</text>
+</svg>
+<figcaption>Ping measures reachability and round-trip time; traceroute increases TTL step by step to discover every router on the path.</figcaption>
+</figure>
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>Cloud security groups usually <strong>block ICMP by default</strong>, so "ping fails" does not prove the server is down. Add a rule for ICMP echo when you need ping, and always allow ICMP type 3 code 4 for Path MTU Discovery.</li>
+<li>Some firewalls and clouds do not respond to ping or traceroute even when the service works; test the actual port with <code>curl</code> or <code>nc</code>.</li>
+</ul></div>
+
+<h2 id="s2">GRE — Generic Routing Encapsulation</h2>
+<h3>What and why</h3>
+<p>Sometimes you want two remote networks to behave as if they were connected by a private link, or to carry a protocol that the Internet will not route (multicast, non-IP traffic, private addresses). <strong>GRE</strong> creates a <strong>tunnel</strong>: it wraps the original packet inside a new IP packet (protocol 47), sends it across the network, and the far end unwraps it.</p>
+<figure>
+<svg viewBox="0 0 760 170" role="img" aria-label="GRE encapsulation: new IP header, GRE header, original packet">
+<text class="t-s" x="10" y="20">Original packet</text>
+<rect class="boxg" x="10" y="30" width="110" height="36"/><text x="65" y="53" text-anchor="middle" class="t-s">Orig. IP hdr</text>
+<rect class="box" x="120" y="30" width="190" height="36"/><text x="215" y="53" text-anchor="middle" class="t-s">Original data</text>
+<text class="t-s" x="10" y="100">Sent through a GRE tunnel</text>
+<rect class="boxa" x="10" y="110" width="120" height="40"/><text x="70" y="134" text-anchor="middle" class="t-s">New IP hdr (proto 47)</text>
+<rect class="boxw" x="130" y="110" width="80" height="40"/><text x="170" y="134" text-anchor="middle" class="t-s">GRE hdr</text>
+<rect class="boxg" x="210" y="110" width="110" height="40"/><text x="265" y="134" text-anchor="middle" class="t-s">Orig. IP hdr</text>
+<rect class="box" x="320" y="110" width="190" height="40"/><text x="415" y="134" text-anchor="middle" class="t-s">Original data</text>
+<text class="t-r" x="540" y="134" style="font-size:12px">Not encrypted!</text>
+</svg>
+<figcaption>GRE adds about 24 bytes (outer IP 20 + GRE 4); the inner packet is visible to anyone who captures it.</figcaption>
+</figure>
+<p><strong>Important:</strong> GRE only encapsulates; it provides <strong>no encryption</strong>. To protect the data you combine it with a VPN protocol, typically <strong>GRE over IPsec</strong>. Why use GRE at all then? It is simple, supports routing protocols and multicast across the tunnel, and carries many protocol types, whereas basic IPsec tunnels carry only unicast IP.</p>
+
+<h2 id="s3">IPsec — Internet Protocol Security</h2>
+<h3>What and why</h3>
+<p>IPsec is the standard way to encrypt and authenticate IP traffic, mostly for <strong>site-to-site VPNs</strong> (concentrators — usually firewalls or routers — joining two sites across the Internet) and remote-access VPNs. It provides:</p>
+<ul>
+<li><strong>Confidentiality</strong> — encryption of the data.</li>
+<li><strong>Integrity</strong> — a digital signature/hash on each packet proves it was not modified.</li>
+<li><strong>Authentication</strong> — you know who the peer is.</li>
+<li><strong>Anti-replay</strong> — captured packets cannot simply be resent later.</li>
+</ul>
+<p>Because IPsec is an open standard, a firewall from one vendor can build a tunnel with a firewall from another.</p>
+
+<h3>Setting up the tunnel: IKE and Security Associations</h3>
+<p>Before any data flows, both ends negotiate using the <strong>Internet Key Exchange (IKE)</strong>. The result is a <strong>Security Association (SA)</strong>: an agreement on algorithms, keys and lifetimes (SAs are one-way, so there is one per direction).</p>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="IPsec: IKE phase 1, phase 2, then ESP data">
+<rect class="boxa" x="20" y="40" width="130" height="46" rx="4"/><text x="85" y="68" text-anchor="middle" class="t-b">VPN peer A</text>
+<rect class="boxa" x="610" y="40" width="130" height="46" rx="4"/><text x="675" y="68" text-anchor="middle" class="t-b">VPN peer B</text>
+<path class="ln" d="M85 86 L85 280 M675 86 L675 280"/>
+<path class="lna" d="M85 120 L675 120"/><path class="lna" d="M675 140 L85 140"/>
+<text x="380" y="114" text-anchor="middle" class="t-a">Phase 1 (IKE SA / ISAKMP, UDP 500): authenticate peers, Diffie-Hellman → shared secret</text>
+<path class="lng" d="M85 185 L675 185"/><path class="lng" d="M675 205 L85 205"/>
+<text x="380" y="179" text-anchor="middle" class="t-g">Phase 2 (IPsec SAs, protected by phase 1): agree cipher, key sizes, inbound/outbound SAs</text>
+<path class="lnw" d="M85 250 L675 250" /><path class="lnw" d="M675 266 L85 266"/>
+<text x="380" y="244" text-anchor="middle" class="t-w">Encrypted user data in ESP packets (IP protocol 50, or UDP 4500 when NAT is in between)</text>
+</svg>
+<figcaption>IKE phase 1 builds a protected control channel (Diffie-Hellman creates a shared secret without ever sending it); phase 2 negotiates the SAs for the actual data.</figcaption>
+</figure>
+<ul>
+<li><strong>Phase 1 (ISAKMP / IKE SA):</strong> uses UDP port <strong>500</strong>; peers authenticate (pre-shared key or certificate) and use <strong>Diffie-Hellman</strong> to derive a shared secret key.</li>
+<li><strong>Phase 2 (IPsec SAs):</strong> negotiates the cipher, key sizes, and inbound and outbound SAs for the data tunnel. (In IKEv2 these steps are called IKE_SA_INIT / IKE_AUTH and child SAs.)</li>
+<li>If a NAT device lies between the peers, IPsec uses <strong>NAT traversal</strong>: ESP is wrapped in UDP port <strong>4500</strong>.</li>
+</ul>
+
+<h3>AH versus ESP</h3>
+<table>
+<tr><th></th><th>AH — Authentication Header (protocol 51)</th><th>ESP — Encapsulating Security Payload (protocol 50)</th></tr>
+<tr><td>Encryption</td><td>No (data in the clear)</td><td>Yes</td></tr>
+<tr><td>Integrity / authentication</td><td>Yes, including the IP header</td><td>Yes (integrity check value at the end), payload only</td></tr>
+<tr><td>Works with NAT</td><td>No (header hash breaks when NAT changes addresses)</td><td>Yes (with NAT-T)</td></tr>
+<tr><td>Use today</td><td>Rare</td><td>Almost always</td></tr>
+</table>
+
+<h3>Transport mode versus tunnel mode</h3>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="Transport mode versus tunnel mode in IPsec ESP">
+<text class="t-b" x="10" y="20">Original</text>
+<rect class="boxg" x="10" y="30" width="110" height="32"/><text x="65" y="51" text-anchor="middle" class="t-s">IP header</text>
+<rect class="box" x="120" y="30" width="170" height="32"/><text x="205" y="51" text-anchor="middle" class="t-s">Data</text>
+<text class="t-b" x="10" y="100">Transport mode (ESP)</text>
+<rect class="boxg" x="10" y="110" width="110" height="32"/><text x="65" y="131" text-anchor="middle" class="t-s">IP header (clear)</text>
+<rect class="boxw" x="120" y="110" width="70" height="32"/><text x="155" y="131" text-anchor="middle" class="t-s">ESP hdr</text>
+<rect class="boxr" x="190" y="110" width="170" height="32"/><text x="275" y="131" text-anchor="middle" class="t-s">Data (encrypted)</text>
+<rect class="boxw" x="360" y="110" width="90" height="32"/><text x="405" y="131" text-anchor="middle" class="t-s">ESP trailer + ICV</text>
+<text class="t-s" x="470" y="131">Original header visible → destination known to observers</text>
+<text class="t-b" x="10" y="190">Tunnel mode (ESP)</text>
+<rect class="boxa" x="10" y="200" width="110" height="32"/><text x="65" y="221" text-anchor="middle" class="t-s">NEW IP header</text>
+<rect class="boxw" x="120" y="200" width="70" height="32"/><text x="155" y="221" text-anchor="middle" class="t-s">ESP hdr</text>
+<rect class="boxr" x="190" y="200" width="110" height="32"/><text x="245" y="221" text-anchor="middle" class="t-s">Orig. IP hdr</text>
+<rect class="boxr" x="300" y="200" width="100" height="32"/><text x="350" y="221" text-anchor="middle" class="t-s">Data</text>
+<rect class="boxw" x="400" y="200" width="90" height="32"/><text x="445" y="221" text-anchor="middle" class="t-s">ESP trailer + ICV</text>
+<text class="t-s" x="510" y="221">Everything original is encrypted</text>
+<rect class="boxr" x="10" y="262" width="16" height="12"/><text x="32" y="273" class="t-s">encrypted</text>
+</svg>
+<figcaption>Transport mode protects only the data; tunnel mode encrypts the whole original packet and adds a new outer header addressed to the VPN concentrator.</figcaption>
+</figure>
+<p><strong>Tunnel mode</strong> is used by almost all site-to-site VPNs because even the original source and destination are hidden. <strong>Transport mode</strong> suits host-to-host protection (for example, protecting a GRE tunnel or a single server-to-server connection).</p>
+
+<div class="callout devops"><span class="tag">DevOps / Cloud relevance</span>
+<ul>
+<li>An AWS Site-to-Site VPN, Azure VPN Gateway or GCP Cloud VPN is an IPsec tunnel (two tunnels for redundancy). Mismatched IKE/IPsec parameters (version, cipher, DH group, lifetime) are the usual reason a tunnel stays "down".</li>
+<li>Check on-prem firewalls allow UDP 500 and 4500, and ESP (protocol 50).</li>
+<li>GRE appears in cloud as the encapsulation behind some Direct Connect/Transit options and in Kubernetes networking plug-ins (alongside VXLAN and IP-in-IP); every tunnel reduces the MTU.</li>
+<li>WireGuard (UDP 51820) is a modern simpler alternative to IPsec for host-to-host and Kubernetes node encryption.</li>
+</ul></div>
+
+<h2 id="s4">Quick revision summary</h2>
+<ul>
+<li>ICMP (IP protocol 1): errors and diagnostics; ping = echo request/reply; traceroute = TTL exceeded; no ports.</li>
+<li>GRE (protocol 47): tunnel only, no encryption; often paired with IPsec.</li>
+<li>IPsec: confidentiality, integrity, authentication, anti-replay. IKE phase 1 (UDP 500, Diffie-Hellman) then phase 2 (SAs); data in ESP.</li>
+<li>AH = integrity only; ESP = encryption + integrity (use this). Tunnel mode hides the original IP header; transport mode does not.</li>
+</ul>
+
+<h2 id="s5">Important terminology</h2>
+<dl class="terms">
+<dt>SA</dt><dd>Security Association, the agreed parameters and keys for one direction of an IPsec tunnel.</dd>
+<dt>IKE / ISAKMP</dt><dd>Internet Key Exchange / the framework used to negotiate SAs.</dd>
+<dt>Diffie-Hellman</dt><dd>Method to create a shared secret over an insecure channel.</dd>
+<dt>ICV</dt><dd>Integrity Check Value, the authentication tag in ESP.</dd>
+<dt>Concentrator</dt><dd>Device that terminates many VPN tunnels.</dd>
+</dl>
+
+<h2 id="s6">References and further reading</h2>
+<ul class="refs">
+<li>RFC 792 (ICMP), RFC 2784 (GRE), RFC 4301 (IPsec architecture), RFC 4303 (ESP), RFC 7296 (IKEv2).</li>
+<li>Cloudflare Learning Center — <a href="https://www.cloudflare.com/learning/network-layer/what-is-icmp/">What is ICMP?</a> and <a href="https://www.cloudflare.com/learning/network-layer/what-is-ipsec/">What is IPsec?</a></li>
+<li>AWS — <a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html">Site-to-Site VPN User Guide</a></li>
+<li>Professor Messer, CompTIA Network+ N10-009, Video 8 — Other Useful Protocols.</li>
+</ul>
+
+<div class="pager"><a href="08-common-ports.html"><small>← Previous topic</small>Common Ports and Protocols</a><a class="next" href="10-network-communication.html"><small>Next topic →</small>Unicast, Multicast, Broadcast and Anycast</a></div>
+</main></body></html>
